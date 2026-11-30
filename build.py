@@ -1,4 +1,4 @@
-# يبني index.html (نسخة GitHub Pages) من Index.html بتاع Apps Script
+# يبني index.html (نسخة GitHub Pages) من Index.html الخاص بـ Apps Script
 import re, sys
 src = open('/home/user/hr-portal/Index.html', encoding='utf8').read()
 def rep(a, b, s):
@@ -21,14 +21,14 @@ s = re.sub(r"function call\(action, payload\)\{.*?\n\}\n", lambda m: '''var API_
 function apiUrl(){ return lsGet(API_KEY); }
 function call(action, payload){
   var url=apiUrl();
-  if (!url) { showSetup(); return Promise.reject(new Error('لسه ما اتحددش رابط الاتصال')); }
+  if (!url) { showSetup(); return Promise.reject(new Error('لم يُحدَّد رابط الاتصال بعد')); }
   return fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:S.token,action:action,payload:payload||{}}),redirect:'follow'})
     .then(function(r){ if (!r.ok) throw new Error('السيرفر رد بخطأ ('+r.status+')'); return r.text(); })
-    .then(function(t){ var res; try { res=JSON.parse(t); } catch(e){ throw new Error('الرابط ده مش رابط البوابة، أو الكود محتاج تحديث (doPost).'); }
+    .then(function(t){ var res; try { res=JSON.parse(t); } catch(e){ throw new Error('هذا الرابط ليس رابط البوابة، أو أن الكود يحتاج إلى تحديث (doPost).'); }
       if (res.auth) { logout(true); throw new Error(res.error); }
       if (!res.ok) throw new Error(res.error||'خطأ');
       return res.data; })
-    .catch(function(e){ if (e instanceof TypeError) throw new Error('تعذر الاتصال. اتأكد من النت، أو إن رابط التطبيق صحيح ومنشور لـ «أي شخص».'); throw e; });
+    .catch(function(e){ if (e instanceof TypeError) throw new Error('تعذّر الاتصال. تأكد من اتصال الإنترنت، ومن أن رابط التطبيق صحيح ومنشور لـ «أي شخص».'); throw e; });
 }
 ''', s, count=1, flags=re.S)
 assert 'fetch(url' in s
@@ -38,18 +38,18 @@ s = rep('<div id="login" class="login hidden">', '''<div id="setup" class="login
   <div class="box">
     <div class="logo">⚙</div>
     <h1>ربط التطبيق</h1>
-    <div class="sub">مرة واحدة بس — الصق رابط تطبيق الويب بتاع شركتك</div>
+    <div class="sub">مرة واحدة فقط — الصق رابط تطبيق الويب الخاص بشركتك</div>
     <div id="su-err" class="err hidden"></div>
-    <div class="field"><label for="su-url">رابط التطبيق (اللي آخره /exec)</label>
+    <div class="field"><label for="su-url">رابط التطبيق (المنتهي بـ ‎/exec)</label>
       <input id="su-url" class="inp" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec"></div>
     <button class="btn primary block" id="su-go">ربط</button>
-    <p class="note">الرابط ده بتاخده من الموارد البشرية. أو افتح البوابة من الرابط اللي اتبعتلك وهتترابط لوحدها.</p>
+    <p class="note">تحصل على هذا الرابط من الموارد البشرية، أو افتح البوابة من الرابط المرسل إليك وسترتبط تلقائياً.</p>
   </div>
 </div>
 
 <div id="login" class="login hidden">''', s)
-s = rep('<p class="note">مالكش كود أو نسيته؟ <button class="link" id="lg-send">ابعتلي كود على الإيميل</button></p>',
-        '<p class="note">مالكش كود أو نسيته؟ <button class="link" id="lg-send">ابعتلي كود على الإيميل</button></p>\n      <p class="note" style="margin-top:18px"><button class="link" id="lg-reset" style="color:var(--muted)">تغيير الشركة / رابط الاتصال</button></p>', s)
+s = rep('<p class="note">ليس لديك رمز أو نسيته؟ <button class="link" id="lg-send">أرسل لي رمزاً على البريد</button></p>',
+        '<p class="note">ليس لديك رمز أو نسيته؟ <button class="link" id="lg-send">أرسل لي رمزاً على البريد</button></p>\n      <p class="note" style="margin-top:18px"><button class="link" id="lg-reset" style="color:var(--muted)">تغيير الشركة / رابط الاتصال</button></p>', s)
 
 # البداية: قراءة الرابط من ?c= أو ?api= أو التخزين
 s = re.sub(r"\(function init\(\)\{.*?\}\)\(\);", lambda m: '''function normApi(v){
@@ -71,10 +71,10 @@ function boot(){
   }).catch(function(e){ showSetup(e.message); });
 }
 $('su-go').onclick=function(){
-  var u=normApi($('su-url').value); if (!u) { showSetup('الرابط مش صحيح. لازم يكون رابط تطبيق ويب من script.google.com وآخره /exec'); return; }
+  var u=normApi($('su-url').value); if (!u) { showSetup('الرابط غير صحيح. يجب أن يكون رابط تطبيق ويب من script.google.com وينتهي بـ ‎/exec'); return; }
   lsSet(API_KEY,u); lsSet(LS_KEY,null); S.token=null; boot();
 };
-$('lg-reset').onclick=function(){ if (!confirm('هتفصل التطبيق عن الشركة الحالية. متأكد؟')) return; lsSet(API_KEY,null); lsSet(LS_KEY,null); S.token=null; showSetup(); };
+$('lg-reset').onclick=function(){ if (!confirm('سيُفصل التطبيق عن الشركة الحالية. هل أنت متأكد؟')) return; lsSet(API_KEY,null); lsSet(LS_KEY,null); S.token=null; showSetup(); };
 (function init(){
   var q=new URLSearchParams(location.search), p=normApi(q.get('c')||q.get('api'));
   if (p) { if (p!==lsGet(API_KEY)) { lsSet(API_KEY,p); lsSet(LS_KEY,null); } try { history.replaceState(null,'',location.pathname+location.hash); } catch(e){} }
