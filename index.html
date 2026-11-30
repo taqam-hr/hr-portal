@@ -66,21 +66,41 @@ textarea.inp{min-height:80px;resize:vertical}
 .err{background:var(--red-bg);color:var(--red);padding:9px 12px;border-radius:10px;font-size:14px;margin-bottom:12px}
 
 /* ===== Shell ===== */
-header.top{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line)}
-.top-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 16px}
-.top .logo{width:38px;height:38px;border-radius:11px;font-size:18px;margin:0;flex:none}
-.top .ttl{flex:1;min-width:0}
-.top .ttl b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top .ttl span{font-size:12px;color:var(--muted)}
-.chip{display:inline-flex;align-items:center;gap:6px;background:var(--hover);border-radius:999px;padding:4px 6px 4px 12px;font-size:13px;max-width:46vw}
+/* ===== Shell: sidebar layout ===== */
+#app:not(.hidden){display:flex;min-height:100vh}
+aside.side{width:252px;flex:none;background:var(--card);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:40}
+.side-brand{display:flex;align-items:center;gap:11px;padding:18px 18px 16px;border-bottom:1px solid var(--line)}
+.side-brand .logo{width:40px;height:40px;border-radius:12px;font-size:18px;margin:0;flex:none;box-shadow:0 4px 12px color-mix(in srgb,var(--brand) 30%,transparent)}
+.side-brand .ttl{min-width:0}
+.side-brand b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side-brand span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav.tabs{flex:1;overflow-y:auto;padding:10px 10px 16px;display:flex;flex-direction:column;gap:2px;scrollbar-width:thin}
+nav.tabs .grp{font-size:11.5px;font-weight:600;color:var(--muted);padding:14px 12px 6px;letter-spacing:.2px}
+nav.tabs .grp:first-child{padding-top:4px}
+nav.tabs button{display:flex;align-items:center;gap:11px;width:100%;background:none;border:0;border-radius:10px;padding:9px 12px;cursor:pointer;color:var(--ink);opacity:.82;font-weight:500;text-align:right;transition:background .12s,opacity .12s}
+nav.tabs button:hover{background:var(--hover);opacity:1}
+nav.tabs button.on{background:var(--brand-soft);color:var(--brand);opacity:1;font-weight:600}
+nav.tabs button svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button .lbl{flex:1}
+nav.tabs button .cnt{background:var(--red);color:#fff;border-radius:999px;font-size:11px;padding:0 7px;line-height:18px}
+.side-foot{border-top:1px solid var(--line);padding:12px;display:flex;align-items:center;gap:10px}
+.side-foot .av{width:36px;height:36px;font-size:15px}
+.side-foot .who{flex:1;min-width:0}
+.side-foot .who b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink);flex:none}
+.icon-btn:hover{background:var(--hover)}
+.icon-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.main-col{flex:1;min-width:0;display:flex;flex-direction:column}
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top-in{display:flex;align-items:center;gap:12px;padding:12px 24px;max-width:1240px;margin:0 auto;width:100%}
+.top-in .pgt{font-weight:700;font-size:16px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#menu-btn{display:none}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 12px;font-size:13px;max-width:46vw}
 .chip .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .role{background:var(--brand-soft);color:var(--brand);border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;flex:none}
-nav.tabs{max-width:1180px;margin:0 auto;display:flex;gap:4px;padding:0 12px;overflow-x:auto;scrollbar-width:none}
-nav.tabs::-webkit-scrollbar{display:none}
-nav.tabs button{background:none;border:0;border-bottom:2.5px solid transparent;padding:10px 12px;cursor:pointer;color:var(--muted);font-weight:500;white-space:nowrap}
-nav.tabs button.on{color:var(--brand);border-bottom-color:var(--brand)}
-nav.tabs button .cnt{background:var(--red);color:#fff;border-radius:999px;font-size:11px;padding:0 6px;margin-inline-start:4px}
-main{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+main{max-width:1240px;width:100%;margin:0 auto;padding:22px 24px 80px}
+.scrim{display:none}
+.bnav{display:none}
 .testbar{background:var(--amber-bg);color:var(--amber);text-align:center;font-size:12.5px;padding:5px 12px}
 
 h2.pg{font-size:20px;margin:0 0 4px}
@@ -181,7 +201,54 @@ tr.clk{cursor:pointer}
 .eos-doc .grand td{font-weight:700;font-size:16px;background:#ecfdf5}
 .sig{display:flex;justify-content:space-between;margin-top:40px;font-size:14px}.sig div{border-top:1px solid #999;padding-top:6px;width:40%;text-align:center}
 @media print{ body *{visibility:hidden} #print-area,#print-area *{visibility:visible} #print-area{position:absolute;inset:0;padding:16px} .no-print{display:none!important} }
+/* ===== Polish ===== */
+.card{border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 24px rgba(15,23,42,.05)}
+.kpi{position:relative;overflow:hidden;padding:16px 18px}
+.kpi::after{content:"";position:absolute;inset-inline-start:0;top:16px;bottom:16px;width:3px;border-radius:0 3px 3px 0;background:var(--brand);opacity:.55}
+.kpi .l{font-weight:500}
+.kpi.click{transition:transform .12s,box-shadow .12s,border-color .12s}
+.kpi.click:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(15,23,42,.08)}
+h2.pg{font-size:22px;letter-spacing:-.2px}
+.btn{border-radius:10px;font-weight:600}
+.btn.primary{box-shadow:0 2px 8px color-mix(in srgb,var(--brand) 28%,transparent)}
+.inp{border-radius:11px;padding:11px 13px}
+th{font-size:12.5px;letter-spacing:.2px}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--hover) 45%,transparent)}
+.item{border-radius:14px;transition:border-color .12s,box-shadow .12s}
+.item.clk:hover{box-shadow:0 6px 18px rgba(15,23,42,.06)}
+.seg{border-radius:12px}
+.seg button{border-radius:9px}
+.empty{padding:36px 10px}
+/* login */
+.login{background:radial-gradient(1200px 600px at 100% 0%,color-mix(in srgb,var(--brand) 14%,transparent),transparent 60%),var(--bg)}
+.login-wrap{display:flex;width:100%;max-width:920px;background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 20px 60px rgba(15,23,42,.10)}
+.login-wrap .box{border:0;box-shadow:none;border-radius:0;max-width:none;flex:1;padding:40px 36px}
+.brand-panel{flex:1;background:linear-gradient(160deg,var(--brand),color-mix(in srgb,var(--brand) 55%,#0b1220));color:#fff;padding:40px 36px;display:flex;flex-direction:column;justify-content:space-between}
+.brand-panel h2{margin:18px 0 6px;font-size:26px;line-height:1.3}
+.brand-panel p{margin:0;opacity:.85}
+.brand-panel ul{list-style:none;padding:0;margin:26px 0 0;display:flex;flex-direction:column;gap:14px}
+.brand-panel li{display:flex;gap:12px;align-items:flex-start;font-size:14.5px}
+.brand-panel li i{width:32px;height:32px;border-radius:10px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;flex:none;font-style:normal}
+.brand-panel .bp-logo{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px}
+.brand-panel small{opacity:.7;font-size:12px}
+@media (max-width:900px){
+  aside.side{position:fixed;top:0;bottom:0;right:0;transform:translateX(100%);transition:transform .2s ease;box-shadow:-10px 0 40px rgba(0,0,0,.15);height:100%}
+  aside.side.open{transform:none}
+  .scrim.open{display:block;position:fixed;inset:0;background:rgba(2,6,23,.4);z-index:35}
+  #menu-btn{display:inline-flex}
+  .top-in{padding:10px 14px}
+  main{padding:16px 14px 96px}
+  .bnav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:30;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+  .bnav button{flex:1;background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;color:var(--muted);font-size:11.5px;font-weight:600;border-radius:10px;cursor:pointer}
+  .bnav button.on{color:var(--brand)}
+  .bnav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .brand-panel{display:none}
+  .login-wrap{max-width:420px}
+  .login-wrap .box{padding:28px 22px}
+}
 @media (max-width:640px){
+  .g-kpi{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .kpi{padding:13px 14px}
   main{padding:14px 12px 60px}
   .kpi .v{font-size:24px}
   .chip .nm{display:none}
@@ -207,6 +274,20 @@ tr.clk{cursor:pointer}
 </div>
 
 <div id="login" class="login hidden">
+ <div class="login-wrap">
+  <div class="brand-panel">
+    <div>
+      <div class="bp-logo" id="bp-logo">H</div>
+      <h2 id="bp-app">بوابة الموارد البشرية</h2>
+      <p id="bp-co"></p>
+      <ul>
+        <li><i>📍</i><div><b>حضور وانصراف بالموقع</b><br><small>تسجيل من الموبايل مع التحقق من مكان العمل</small></div></li>
+        <li><i>🗓️</i><div><b>إجازات وموافقات</b><br><small>طلب من الموظف ← موافقة المدير ← اعتماد HR</small></div></li>
+        <li><i>💰</i><div><b>رواتب ونهاية خدمة</b><br><small>مسير شهري وملف البنك ومخالصات حسب نظام العمل</small></div></li>
+      </ul>
+    </div>
+    <small>كل البيانات محفوظة في حساب جوجل الخاص بالشركة</small>
+  </div>
   <div class="box">
     <div class="logo" id="lg-logo">H</div>
     <h1 id="lg-app">بوابة الموارد البشرية</h1>
@@ -236,20 +317,27 @@ tr.clk{cursor:pointer}
       <p class="note"><button class="link" id="lg-back">تغيير الرقم</button> · <button class="link" id="lg-resend">إرسال الكود تاني</button></p>
     </div>
   </div>
+ </div>
 </div>
 
 <div id="app" class="hidden">
-  <div id="testbar" class="testbar hidden">وضع التجربة — الإيميلات بتروح لمدير النظام بس، ومش بتوصل للموظفين</div>
-  <header class="top">
-    <div class="top-in">
-      <div class="logo" id="tp-logo">H</div>
-      <div class="ttl"><b id="tp-app"></b><span id="tp-co"></span></div>
-      <div class="chip"><span class="nm" id="tp-user"></span><span class="role" id="tp-role"></span></div>
-      <button class="btn sm" id="tp-out" title="تسجيل خروج">خروج</button>
-    </div>
+  <aside class="side" id="side">
+    <div class="side-brand"><div class="logo" id="tp-logo">H</div><div class="ttl"><b id="tp-app"></b><span id="tp-co"></span></div></div>
     <nav class="tabs" id="tabs"></nav>
-  </header>
-  <main id="view"></main>
+    <div class="side-foot"><div class="av" id="tp-av">؟</div><div class="who"><b id="tp-user2"></b><span class="role" id="tp-role2"></span></div>
+      <button class="icon-btn" id="tp-out" title="تسجيل خروج"><svg viewBox="0 0 24 24"><path d="M15 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg></button></div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <div class="main-col">
+    <div id="testbar" class="testbar hidden">وضع التجربة — الإيميلات بتروح لمدير النظام بس، ومش بتوصل للموظفين</div>
+    <header class="top"><div class="top-in">
+      <button class="icon-btn" id="menu-btn" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <div class="pgt" id="pg-title"></div>
+      <div class="chip"><span class="nm" id="tp-user"></span><span class="role" id="tp-role"></span></div>
+    </div></header>
+    <main id="view"></main>
+  </div>
+  <nav class="bnav" id="bnav"></nav>
 </div>
 
 <div id="modal-root"></div>
@@ -400,18 +488,57 @@ function allowedViews(){
     return false;
   });
 }
+var ICONS={
+  dash:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  emps:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>',
+  docs:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+  reqs:'<path d="M4 13l2-8h12l2 8"/><path d="M4 13v6h16v-6"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  lt:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h3"/>',
+  nq:'<path d="M12 3v9h9"/><path d="M20.5 15.5A9 9 0 1 1 8.5 3.6"/>',
+  att:'<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  pay:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 15h2"/>',
+  eos:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
+  act:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  set:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
+  me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>',
+  myatt:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  team:'<circle cx="12" cy="7" r="3"/><circle cx="5" cy="17" r="2.5"/><circle cx="19" cy="17" r="2.5"/><path d="M12 10v3M12 13l-5 2.5M12 13l5 2.5"/>',
+  leave:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/>',
+  myreq:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>'
+};
+function ico(k){ return '<svg viewBox="0 0 24 24">'+(ICONS[k]||'')+'</svg>'; }
+var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','docs']],['العمليات اليومية',['reqs','att','lt']],['المالية',['pay','eos']],['الإدارة',['nq','act','set']],['حسابي',['me','myatt','team','leave','myreq']]];
+var NAV_SHORT={dash:'الرئيسية',emps:'الموظفين',reqs:'الطلبات',att:'الحضور',me:'ملفي',myatt:'حضوري',leave:'إجازة',myreq:'طلباتي',team:'فريقي',pay:'الرواتب'};
+function toggleSide(open){ $('side').classList.toggle('open',open); $('scrim').classList.toggle('open',open); }
 function startApp(){
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
-  $('tp-user').textContent=S.user.name||S.user.uid; $('tp-role').textContent=S.user.role==='مطلع'?'مطلع (عرض فقط)':S.user.role;
-  var tabs=allowedViews();
-  $('tabs').innerHTML=tabs.map(function(k){ return '<button data-v="'+k+'">'+VIEWS[k].t+(k==='reqs'?'<span class="cnt hidden" id="cnt-req"></span>':'')+'</button>'; }).join('');
+  var nm=S.user.name||S.user.uid, rl=S.user.role==='مطلع'?'مطلع (عرض فقط)':S.user.role;
+  $('tp-user').textContent=nm; $('tp-role').textContent=rl; $('tp-user2').textContent=nm; $('tp-role2').textContent=rl; $('tp-av').textContent=initials(nm);
+  var tabs=allowedViews(), html='';
+  var staff=isStaff();
+  NAV_GROUPS.forEach(function(g){
+    var items=g[1].filter(function(k){ return tabs.indexOf(k)>=0; }); if (!items.length) return;
+    if (g[0] && (staff || g[0]!=='حسابي')) html+='<div class="grp">'+g[0]+'</div>';
+    items.forEach(function(k){ html+='<button data-v="'+k+'">'+ico(k)+'<span class="lbl">'+VIEWS[k].t+'</span>'+(k==='reqs'?'<span class="cnt hidden" id="cnt-req"></span>':'')+'</button>'; });
+  });
+  $('tabs').innerHTML=html;
   $('tabs').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ go(b.dataset.v); }; });
+  var pref = staff ? ['dash','emps','reqs','att'] : ['me','myatt','leave','myreq'];
+  if (!staff && S.user.isMgr) pref=['me','myatt','team','myreq'];
+  var bn=pref.filter(function(k){return tabs.indexOf(k)>=0;}).slice(0,4);
+  $('bnav').innerHTML=bn.map(function(k){ return '<button data-v="'+k+'">'+ico(k)+'<span>'+(NAV_SHORT[k]||VIEWS[k].t)+'</span></button>'; }).join('')+'<button data-more="1">'+'<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'+'<span>المزيد</span></button>';
+  $('bnav').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ if (b.dataset.more) toggleSide(true); else go(b.dataset.v); }; });
+  $('menu-btn').onclick=function(){ toggleSide(true); };
+  $('scrim').onclick=function(){ toggleSide(false); };
   var h=(location.hash||'').replace('#','');
   go(tabs.indexOf(h)>=0 ? h : tabs[0]);
 }
 function go(v){
   S.view=v;
+  toggleSide(false);
+  $('pg-title').textContent=VIEWS[v]?VIEWS[v].t:'';
   $('tabs').querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===v); });
+  $('bnav').querySelectorAll('button[data-v]').forEach(function(b){ b.classList.toggle('on', b.dataset.v===v); });
   try { history.replaceState(null,'','#'+v); } catch(e){}
   $('view').innerHTML=spin();
   window.scrollTo(0,0);
@@ -1376,7 +1503,8 @@ function eosDoc(x){
 function applyCfg(c){
   S.cfg=c;
   var L=(c.company||c.app||'H').trim().charAt(0);
-  ['lg-logo','tp-logo'].forEach(function(i){ $(i).textContent=L; });
+  ['lg-logo','tp-logo','bp-logo'].forEach(function(i){ var x=$(i); if (x) x.textContent=L; });
+  if ($('bp-app')) { $('bp-app').textContent=c.app; $('bp-co').textContent=c.company; }
   $('lg-app').textContent=c.app; $('lg-co').textContent=c.company; $('tp-app').textContent=c.app; $('tp-co').textContent=c.company;
   $('lg-test').classList.toggle('hidden',!c.test); $('testbar').classList.toggle('hidden',!c.test);
   if (c.color && /^#[0-9a-f]{3,8}$/i.test(c.color)) document.documentElement.style.setProperty('--brand', c.color);
