@@ -1012,10 +1012,18 @@ function vSettings(el){
     var byK={}; list.forEach(function(it){ byK[it.k]=it; });
     groups.forEach(function(g){ var items=g[1].filter(function(k){return byK[k];}); if (!items.length) return; h+='<div class="card mt"><h3>'+esc(g[0])+'</h3><div class="fgrid">'+items.map(function(k){return field(byK[k]);}).join('')+'</div></div>'; });
     var rest=list.filter(function(it){return !used[it.k];}); if (rest.length) h+='<div class="card mt"><h3>أخرى</h3><div class="fgrid">'+rest.map(field).join('')+'</div></div>';
+    var shareUrl = (typeof apiUrl==='function' && apiUrl() && /\/macros\/s\/([\w-]+)\//.test(apiUrl())) ? location.origin+location.pathname+'?c='+apiUrl().match(/\/macros\/s\/([\w-]+)\//)[1] : '';
+    if (shareUrl) h='<div class="card"><h3>🔗 رابط الموظفين</h3><p class="note" style="margin-top:0">ابعت الرابط ده للموظفين (أو اطبع الـ QR وعلّقه في المكتب). أي حد يفتحه، التطبيق بيترابط بالشركة لوحده.</p>'+
+      '<div class="row"><input class="inp grow" id="sh-url" dir="ltr" readonly value="'+esc(shareUrl)+'"><button class="btn primary" id="sh-copy">نسخ</button><a class="btn" id="sh-wa" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent('بوابة الموارد البشرية — ادخل من هنا: '+shareUrl)+'">واتساب</a></div>'+
+      '<div class="row mt" style="align-items:flex-start"><img id="sh-qr" alt="QR" width="160" height="160" style="border-radius:12px;background:#fff;padding:8px;border:1px solid var(--line)"><p class="note">صوّر الكود ده بكاميرا الموبايل هيفتح البوابة على طول.</p></div></div>'+h;
     h+='<div class="mt"><button class="btn primary" id="st-save">💾 حفظ الإعدادات</button></div>';
     h+='<div class="card mt"><div class="row between"><h3 style="margin:0">🔐 الصلاحيات</h3><button class="btn sm primary" id="pm-add">+ إضافة</button></div><p class="note">HR = كل الصلاحيات · مطلع = يشوف كل حاجة من غير تعديل. الموظفين العاديين مش محتاجين يتضافوا هنا. والمدير المباشر بيتحدد من ملف الموظف.</p><div id="pm-list">'+spin()+'</div></div>';
     el.innerHTML=h;
     loadPerms();
+    if (shareUrl) {
+      $('sh-copy').onclick=function(){ var i=$('sh-url'); i.select(); try { navigator.clipboard.writeText(shareUrl).then(function(){toast('✅ اتنسخ الرابط');},function(){ document.execCommand('copy'); toast('✅ اتنسخ'); }); } catch(e){ document.execCommand('copy'); toast('✅ اتنسخ'); } };
+      $('sh-qr').src='https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=0&data='+encodeURIComponent(shareUrl);
+    }
     $('st-save').onclick=function(){
       var vals={}; el.querySelectorAll('[data-k]').forEach(function(x){ vals[x.dataset.k]=x.value; });
       var b=this; busy(b,true); $('st-err').innerHTML='';
