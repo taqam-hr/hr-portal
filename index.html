@@ -764,8 +764,24 @@ function addEmployeeForm(){
         });
         h+='</div>';
       });
+      var nf=function(id,l,attr,full){ return '<div class="field"'+(full?' style="grid-column:1/-1"':'')+'><label for="'+id+'">'+l+'</label><input class="inp" id="'+id+'" '+(attr||'inputmode="decimal"')+'></div>'; };
+      h+='<div class="sec-t">💰 الراتب والبنك</div><p class="note" style="margin-top:0">اختياري — يُسجَّل في «بيانات الرواتب» ويظهر في المسير الشهري وملف البنك تلقائياً.</p><div class="fgrid">'+
+        nf('np-basic','الراتب الأساسي')+nf('np-housing','بدل السكن')+nf('np-transport','بدل النقل')+nf('np-other','بدلات أخرى')+
+        '<div class="field" style="grid-column:1/-1"><div class="result" id="np-tot" style="margin:0">إجمالي الراتب: 0 ريال</div></div>'+
+        nf('np-iban','الآيبان (IBAN)','dir="ltr" placeholder="SA0000000000000000000000"',true)+'<p class="note" id="np-ibanmsg" style="grid-column:1/-1;margin-top:-6px"></p>'+
+        nf('np-en','الاسم بالإنجليزية (كما في البنك)','dir="ltr"',true)+
+        (g==='سعودي'?'<div class="field"><label for="np-gosi">نظام التأمينات</label><select class="inp" id="np-gosi"><option value="قديم">قديم 9.75%</option><option value="جديد">جديد 11% (حسب المسجل في التأمينات)</option><option value="غير خاضع">غير خاضع</option></select></div>'+
+          '<div class="field"><label for="np-net">اتفاق راتب صافي؟</label><select class="inp" id="np-net"><option value="لا">لا — تُخصم التأمينات من الموظف</option><option value="نعم">نعم — الشركة تتحمل التأمينات</option></select></div>'+
+          '<div class="field"><label for="np-sup">الدعم الحكومي (اختياري)</label><input class="inp" id="np-sup" list="dl-np-sup" placeholder="مثال: دعم التوظيف - هدف"><datalist id="dl-np-sup"><option value="دعم التوظيف - هدف"><option value="دعم التدريب على رأس العمل"><option value="دعم الأجور"></datalist></div>'+
+          nf('np-supamt','قيمة الدعم الشهري (ريال)')+nf('np-supfrom','أول شهر يُصرف فيه الدعم','type="date"')+nf('np-supto','آخر شهر للدعم','type="date"'):'')+
+        '</div>';
       m.q('.md-b').innerHTML=h;
       m.q('#ne-g').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ g=b.dataset.g; render(); }; });
+      var tot=function(){ var s=['basic','housing','transport','other'].reduce(function(a,k){ return a+(+digits(m.q('#np-'+k).value).replace(/[^\d.]/g,'')||0); },0); m.q('#np-tot').textContent='إجمالي الراتب: '+money(s)+' ريال'; };
+      ['basic','housing','transport','other'].forEach(function(k){ m.q('#np-'+k).addEventListener('input',tot); });
+      var BN={'05':'مصرف الإنماء','10':'البنك الأهلي','15':'بنك البلاد','20':'بنك الرياض','30':'العربي الوطني','40':'السعودي الأول','45':'السعودي الأول','50':'السعودي الأول','55':'السعودي الفرنسي','60':'بنك الجزيرة','65':'السعودي للاستثمار','80':'مصرف الراجحي'};
+      m.q('#np-iban').addEventListener('input',function(){ var ib=this.value.replace(/\s+/g,'').toUpperCase(), msg=m.q('#np-ibanmsg');
+        msg.innerHTML=!ib?'':(!/^SA\d{22}$/.test(ib)?'<span class="warn">يجب أن يبدأ بـ SA متبوعاً بـ 22 رقماً ('+Math.max(0,ib.length-2)+' حتى الآن)</span>':'✔ '+(BN[ib.substr(4,2)]||'رمز البنك '+ib.substr(4,2))); });
     }
     render();
     var f=document.createElement('div'); f.className='md-f';
@@ -774,11 +790,14 @@ function addEmployeeForm(){
     m.q('#ne-c').onclick=m.close;
     m.q('#ne-save').onclick=function(){
       var vals={}; (sc[g]||[]).forEach(function(fl){ var x=m.q('#nf-'+fl.k); if (x) vals[fl.k]=digitsIf(fl,x.value); });
+      var q=function(i){ var x=m.q('#'+i); return x?digits(x.value).trim():''; };
+      var pay={basic:q('np-basic'),housing:q('np-housing'),transport:q('np-transport'),other:q('np-other'),iban:q('np-iban').replace(/\s+/g,'').toUpperCase(),en:(m.q('#np-en').value||'').trim(),
+        gosi:g==='سعودي'?q('np-gosi'):'غير خاضع', netDeal:q('np-net')==='نعم', sup:(m.q('#np-sup')||{value:''}).value.trim(), supAmt:q('np-supamt'), supFrom:q('np-supfrom'), supTo:q('np-supto')};
       var b=this; busy(b,true);
-      call('addEmployee',{group:g, values:vals}).then(function(rep){
+      call('addEmployee',{group:g, values:vals, pay:pay}).then(function(rep){
         m.close();
         var cd=rep.filter(function(r){return r.code;})[0];
-        modal('✅ تم إضافة الموظف', (cd?'<div class="result" style="margin-top:0"><div class="note">الرقم الوظيفي</div><div class="big" dir="ltr">'+esc(cd.code)+'</div><div class="note mt-s">رمز الدخول</div><div class="big" dir="ltr" style="letter-spacing:3px">'+esc(cd.pin)+'</div><p class="note" style="margin-bottom:0">سلّم الرمز للموظف أو أرسله إليه من ملفه.</p></div>':'')+'<p>سُجّل في الأوراق التالية:</p>'+table(['الورقة','النتيجة'], rep.filter(function(r){return !r.code;}).map(function(r){ return [r.sheet, r.row?('صف '+r.row+' — '+r.cols+' عمود'):r.skipped]; })), '', 'sm');
+        modal('✅ تم إضافة الموظف', (cd?'<div class="result" style="margin-top:0"><div class="note">الرقم الوظيفي</div><div class="big" dir="ltr">'+esc(cd.code)+'</div><div class="note mt-s">رمز الدخول</div><div class="big" dir="ltr" style="letter-spacing:3px">'+esc(cd.pin)+'</div><p class="note" style="margin-bottom:0">سلّم الرمز للموظف أو أرسله إليه من ملفه.</p></div>':'')+'<p>سُجّل في الأوراق التالية:</p>'+table(['الورقة','النتيجة'], rep.filter(function(r){return !r.code;}).map(function(r){ return [r.sheet, r.row?('صف '+r.row+' — '+(typeof r.cols==='number'?r.cols+' عمود':r.cols)):r.skipped]; })), '', 'sm');
         S.cache={}; if (S.view==='emps') go('emps');
       }).catch(function(e){ busy(b,false); m.q('#ne-err').innerHTML='<div class="err">'+esc(e.message)+'</div>'; m.q('.md-b').scrollTop=0; m.el.scrollTop=0; });
     };
