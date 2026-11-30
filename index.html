@@ -170,6 +170,17 @@ tr.clk{cursor:pointer}
 .punch[disabled]{opacity:.6;cursor:wait}
 .map{height:340px;border-radius:12px;border:1px solid var(--line);overflow:hidden;direction:ltr;background:var(--hover)}
 .center{text-align:center}
+.pay-tbl input{width:74px;padding:5px 6px;border:1px solid var(--line);border-radius:7px;background:var(--card);font-size:13px;text-align:center}
+.pay-tbl input.note{width:140px;text-align:right}
+.pay-tbl td,.pay-tbl th{padding:7px 8px;font-size:13px}
+.pay-tbl tfoot td{font-weight:700;background:var(--hover);position:sticky;bottom:0}
+.money{font-variant-numeric:tabular-nums}
+.warn{color:var(--orange)}
+.eos-doc{background:#fff;color:#111;border:1px solid var(--line);border-radius:12px;padding:22px}
+.eos-doc h2{margin:0 0 4px;font-size:19px}.eos-doc table{font-size:14px}.eos-doc th,.eos-doc td{white-space:normal;color:#111;border-color:#ddd}.eos-doc th{background:#f3f4f6;color:#333}
+.eos-doc .grand td{font-weight:700;font-size:16px;background:#ecfdf5}
+.sig{display:flex;justify-content:space-between;margin-top:40px;font-size:14px}.sig div{border-top:1px solid #999;padding-top:6px;width:40%;text-align:center}
+@media print{ body *{visibility:hidden} #print-area,#print-area *{visibility:visible} #print-area{position:absolute;inset:0;padding:16px} .no-print{display:none!important} }
 @media (max-width:640px){
   main{padding:14px 12px 60px}
   .kpi .v{font-size:24px}
@@ -369,6 +380,8 @@ var VIEWS = {
   lt:    { t:'الإجازات والتذاكر', staff:true, fn: vLT },
   nq:    { t:'التوطين ونطاقات', staff:true, fn: vNQ },
   att:   { t:'الحضور والانصراف', staff:true, fn: vAttAdmin },
+  pay:   { t:'الرواتب', hr:true, fn: vPay },
+  eos:   { t:'نهاية الخدمة', hr:true, fn: vEos },
   act:   { t:'سجل النشاط', hr:true, fn: vAct },
   set:   { t:'الإعدادات', hr:true, fn: vSettings },
   me:    { t:'ملفي', self:true, fn: vMe },
@@ -858,7 +871,7 @@ function bandsBar(r){
 /* ---------- الإعدادات ---------- */
 function vSettings(el){
   return call('getSettings').then(function(list){
-    var groups=[['عام',['اسم الشركة','اسم النظام','اللون الرئيسي','بادئة الرقم الوظيفي']],['الإيميلات والتجربة',['وضع التجربة','بريد مدير النظام','بريد إشعارات HR']],['الطلبات والدخول',['السماح للموظفين بتقديم طلبات','موافقة الإجازات','مدة الجلسة (ساعات)']],['نطاقات',['مستبعدون من نطاقات']],['الحضور والانصراف',['تفعيل الحضور والانصراف','بداية الدوام','نهاية الدوام','سماحية التأخير (دقائق)','منع التسجيل خارج النطاق','أقصى دقة مقبولة للموقع (متر)','ربط الموظف بمكان عمله']]];
+    var groups=[['عام',['اسم الشركة','اسم النظام','اللون الرئيسي','بادئة الرقم الوظيفي']],['الإيميلات والتجربة',['وضع التجربة','بريد مدير النظام','بريد إشعارات HR']],['الطلبات والدخول',['السماح للموظفين بتقديم طلبات','موافقة الإجازات','مدة الجلسة (ساعات)']],['نطاقات',['مستبعدون من نطاقات']],['الرواتب ونهاية الخدمة',['نسبة التأمينات - النظام القديم %','نسبة التأمينات - النظام الجديد %','الحد الأعلى لأجر التأمينات','خصم الغياب والتأخير من الحضور','ساعات العمل اليومية','أجر نهاية الخدمة','أجر رصيد الإجازات']],['الحضور والانصراف',['تفعيل الحضور والانصراف','بداية الدوام','نهاية الدوام','سماحية التأخير (دقائق)','منع التسجيل خارج النطاق','أقصى دقة مقبولة للموقع (متر)','ربط الموظف بمكان عمله']]];
     var used={}, h='<h2 class="pg">الإعدادات</h2><p class="pg-sub">التغييرات بتتحفظ في شيت «⚙️ إعدادات النظام» وبتشتغل على طول</p><div id="st-err"></div>';
     function field(it){
       used[it.k]=1; var id='set-'+Object.keys(used).length, inp;
@@ -1183,6 +1196,180 @@ function siteForm(s, host){
     call('saveSite',{row:s?s.row:null,name:m.q('#sf-n').value,lat:m.q('#sf-lat').value,lng:m.q('#sf-lng').value,radius:m.q('#sf-r').value,on:m.q('#sf-on').value==='1',note:m.q('#sf-note').value})
       .then(function(){ m.close(); toast('✅ اتحفظ الموقع'); host.innerHTML=spin(); attSitesView(host); }).catch(function(e){ busy(b,false); toast(e.message,true); });
   };
+}
+
+
+/* ============ الرواتب ============ */
+function loadXlsx(){
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (S._xl) return S._xl;
+  S._xl=new Promise(function(res,rej){ var sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload=function(){res(window.XLSX);}; sc.onerror=function(){S._xl=null; rej(new Error('تعذر تحميل مكتبة Excel'));}; document.head.appendChild(sc); });
+  return S._xl;
+}
+function dlXlsx(name, aoa, sheet, textCols){
+  return loadXlsx().then(function(X){
+    var ws=X.utils.aoa_to_sheet(aoa);
+    (textCols||[]).forEach(function(ci){ for (var r=1;r<aoa.length;r++){ var ref=X.utils.encode_cell({r:r,c:ci}); if (ws[ref]) { ws[ref].t='s'; ws[ref].v=String(aoa[r][ci]); ws[ref].z='@'; } } });
+    var wb=X.utils.book_new(); X.utils.book_append_sheet(wb, ws, sheet||'Sheet1'); X.writeFile(wb, name);
+  }).catch(function(e){ toast(e.message+' — استخدم الشيت اللي اتحفظ في الملف',true); });
+}
+function money(n){ return (Math.round((Number(n)||0)*100)/100).toLocaleString('en-US',{maximumFractionDigits:2}); }
+function vPay(el){
+  el.innerHTML='<h2 class="pg">الرواتب</h2><p class="pg-sub">المسير الشهري وملف البنك والدعم الحكومي — متاح لـ HR بس</p>'+
+    '<div class="seg" id="py-t"><button class="on" data-t="run">المسير الشهري</button><button data-t="data">بيانات الرواتب</button><button data-t="sup">الدعم الحكومي</button></div><div class="mt" id="py-out"></div>';
+  var tabs={run:payRunView, data:payDataView, sup:paySupView};
+  $('py-t').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ $('py-t').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); $('py-out').innerHTML=spin(); tabs[b.dataset.t]($('py-out')); }; });
+  $('py-out').innerHTML=spin();
+  return payRunView($('py-out'));
+}
+var PAY_IN=[['days','أيام العمل'],['absent','غياب (يوم)'],['late','تأخير (د)'],['loan','سلف / إجازة'],['otherDed','خصومات أخرى'],['overtime','إضافي'],['ticket','بدل تذاكر'],['eosPay','إجازة + نهاية خدمة']];
+function calcPay(r,cfg){
+  var f=Math.min(30,Math.max(0,+r.days||0))/30, daily=r.total/30, R=function(n){return Math.round(n*100)/100;};
+  r.due=R(r.total*f); r.absentVal=R((+r.absent||0)*daily); r.lateVal=R((+r.late||0)*daily/(cfg.hours*60));
+  var rate=r.gosiType==='جديد'?cfg.gosiNew:r.gosiType==='قديم'?cfg.gosiOld:0, g=R(Math.min(r.basic+r.housing,cfg.gosiCap)*rate*f);
+  r.gosi=r.netDeal?0:g; r.gosiCo=r.netDeal?g:0;
+  r.ded=R(r.absentVal+r.lateVal+r.gosi+(+r.loan||0)+(+r.otherDed||0)); r.net=R(r.due-r.ded+(+r.overtime||0)+(+r.ticket||0)+(+r.eosPay||0)); return r;
+}
+function payRunView(el, month){
+  var m0=month||S._payMonth||todayStr().slice(0,7);
+  return call('payroll',{month:m0}).then(function(d){
+    S._payMonth=d.month; S._pay=d;
+    var h='<div class="row"><input type="month" class="inp" id="pr-m" value="'+esc(d.month)+'" style="width:auto">'+(d.saved?'<span class="b b-green">محفوظ</span> <span class="note">'+esc(d.savedAt||'')+'</span>':'<span class="b b-amber">مسودة — لسه ما اتحفظش</span>')+'<span class="grow"></span>'+
+      '<button class="btn sm primary" id="pr-save">💾 حفظ المسير</button><button class="btn sm" id="pr-bank">⬇️ ملف البنك</button><button class="btn sm" id="pr-xl">⬇️ المسير Excel</button></div>';
+    h+='<div class="grid g-kpi mt" id="pr-kpi"></div>';
+    if (d.noSalary||d.missingIban) h+='<div class="banner mt">'+(d.noSalary?'⚠️ '+d.noSalary+' موظف لسه مالهمش بيانات راتب (من «بيانات الرواتب»). ':'')+(d.missingIban?'⚠️ '+d.missingIban+' موظف الآيبان بتاعهم ناقص أو غلط وهيتشالوا من ملف البنك.':'')+'</div>';
+    h+='<p class="note">الخانات البيضا تقدر تعدلها (أيام العمل، الغياب، التأخير، السلف، الإضافي...)، والصافي بيتحسب على طول. التأمينات من (الأساسي + السكن): النظام القديم '+(d.cfg.gosiOld*100).toFixed(2)+'% والجديد '+(d.cfg.gosiNew*100).toFixed(2)+'%، واللي «راتب صافي» الشركة بتتحمل عنهم.'+(d.cfg.autoAtt?' الغياب والتأخير متاخدين من الحضور.':'')+'</p>';
+    h+='<div class="tbl-wrap" style="max-height:640px"><table class="pay-tbl"><thead><tr><th>الموظف</th><th>القسم</th><th>الأساسي</th><th>السكن</th><th>النقل</th><th>أخرى</th><th>الإجمالي</th>'+PAY_IN.slice(0,3).map(function(x){return '<th>'+x[1]+'</th>';}).join('')+'<th>المستحق</th><th>الغياب</th><th>التأخير</th><th>التأمينات</th>'+PAY_IN.slice(3).map(function(x){return '<th>'+x[1]+'</th>';}).join('')+'<th>الخصومات</th><th>الصافي</th><th>البنك</th><th>دعم حكومي</th><th>ملاحظات</th></tr></thead><tbody id="pr-body"></tbody><tfoot><tr id="pr-foot"></tr></tfoot></table></div>';
+    el.innerHTML=h;
+    var body=$('pr-body');
+    body.innerHTML=d.rows.map(function(r,i){
+      var inp=function(k){ return '<td><input data-i="'+i+'" data-k="'+k+'" value="'+esc(r[k]===0&&k!=='days'?'':r[k])+'" inputmode="decimal"></td>'; };
+      return '<tr data-row="'+i+'"><td><b>'+esc(r.name)+'</b><div class="note" dir="ltr">'+esc(r.id)+(r.group==='سعودي'?' · تأمينات '+esc(r.netDeal?'(الشركة تتحمل)':r.gosiType):'')+'</div></td><td>'+esc(r.dept)+'</td><td class="money">'+money(r.basic)+'</td><td class="money">'+money(r.housing)+'</td><td class="money">'+money(r.transport)+'</td><td class="money">'+money(r.other)+'</td><td class="money"><b>'+money(r.total)+'</b></td>'+
+        inp('days')+inp('absent')+inp('late')+'<td class="money" data-c="due"></td><td class="money" data-c="absentVal"></td><td class="money" data-c="lateVal"></td><td class="money" data-c="gosi"></td>'+inp('loan')+inp('otherDed')+inp('overtime')+inp('ticket')+inp('eosPay')+
+        '<td class="money" data-c="ded"></td><td class="money" data-c="net" style="font-weight:700"></td><td>'+(r.iban?(r.ibanOk===false?'<span class="b b-red">آيبان غلط</span>':esc(r.bank||'—')):'<span class="b b-amber">بدون آيبان</span>')+'</td><td class="money">'+(r.supAmt?money(r.supAmt):'—')+'</td><td><input class="note" data-i="'+i+'" data-k="note" value="'+esc(r.note||'')+'"></td></tr>';
+    }).join('');
+    function refresh(){
+      var T={due:0,ded:0,net:0,gosi:0,gosiCo:0,sup:0,total:0};
+      d.rows.forEach(function(r,i){ calcPay(r,d.cfg); var tr=body.querySelector('[data-row="'+i+'"]'); ['due','absentVal','lateVal','gosi','ded','net'].forEach(function(c){ tr.querySelector('[data-c="'+c+'"]').textContent=money(r[c]); }); T.due+=r.due; T.ded+=r.ded; T.net+=r.net; T.gosi+=r.gosi; T.gosiCo+=r.gosiCo||0; T.sup+=r.supAmt||0; T.total+=r.total; });
+      $('pr-foot').innerHTML='<td colspan="6">الإجمالي ('+d.rows.length+' موظف)</td><td class="money">'+money(T.total)+'</td><td colspan="3"></td><td class="money">'+money(T.due)+'</td><td colspan="2"></td><td class="money">'+money(T.gosi)+'</td><td colspan="5"></td><td class="money">'+money(T.ded)+'</td><td class="money">'+money(T.net)+'</td><td></td><td class="money">'+money(T.sup)+'</td><td></td>';
+      $('pr-kpi').innerHTML=kpi('عدد الموظفين',d.rows.length,'',null)+kpi('إجمالي المستحق',money(T.due),'ريال',null)+kpi('الخصومات',money(T.ded),'منها تأمينات '+money(T.gosi),null)+kpi('تأمينات تتحملها الشركة',money(T.gosiCo),'اتفاق راتب صافي',null)+kpi('صافي الرواتب',money(T.net),'اللي هيتحول للبنك',null,'var(--green)')+kpi('الدعم الحكومي للشركة',money(T.sup),'متوقع الشهر ده',null);
+    }
+    body.addEventListener('input',function(e){ var x=e.target; if (!x.dataset.k) return; var r=d.rows[+x.dataset.i]; r[x.dataset.k]= x.dataset.k==='note'? x.value : (digits(x.value).replace(/[^\d.\-]/g,'')||0); if (x.dataset.k!=='note') refresh(); });
+    refresh();
+    $('pr-m').addEventListener('change',function(){ el.innerHTML=spin(); payRunView(el,this.value); });
+    $('pr-save').onclick=function(){ var b=this; busy(b,true);
+      call('payrollSave',{month:d.month, rows:d.rows.map(function(r){ var o={id:r.id,note:r.note}; PAY_IN.forEach(function(x){o[x[0]]=r[x[0]];}); return o; })})
+        .then(function(r){ busy(b,false); toast('✅ اتحفظ في شيت «'+r.sheet+'» و«'+r.bankSheet+'» — الصافي '+money(r.net)); el.innerHTML=spin(); payRunView(el,d.month); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+    $('pr-bank').onclick=function(){
+      var aoa=[['Employee Id/Iqama','Employee Account No/IBAN','Employee Name','Bank Code','Basic Salary','Housing Allowance','Other Allowance','Deduction','Total Amount']], skipped=0;
+      d.rows.forEach(function(r){ calcPay(r,d.cfg); if (!(r.net>0)) return; if (!r.iban||r.ibanOk===false){ skipped++; return; }
+        var f=Math.min(30,Math.max(0,+r.days||0))/30, basic=Math.round(r.basic*f), housing=Math.round(r.housing*f), net=Math.round(r.net), ded=Math.round(r.ded);
+        aoa.push([r.id, r.iban, r.en||r.name, r.bank, basic, housing, net+ded-basic-housing, ded, net]); });
+      if (aoa.length<2) return toast('مفيش موظفين ليهم آيبان وصافي أكبر من صفر',true);
+      dlXlsx('ملف البنك '+d.month+'.xlsx', aoa, 'Sheet1', [0,1]).then(function(){ if (skipped) toast('⚠️ اتشال '+skipped+' موظف بدون آيبان صحيح',true); });
+    };
+    $('pr-xl').onclick=function(){
+      var hd=['رقم الإقامة / الهوية','الاسم','القسم','الأساسي','السكن','النقل','بدلات أخرى','الإجمالي','أيام العمل','المستحق','أيام الغياب','دقائق التأخير','قيمة الغياب','قيمة التأخير','التأمينات','سلف / إجازة','خصومات أخرى','الخصومات','إضافي','بدل تذاكر','إجازة + نهاية خدمة','الصافي','الآيبان','البنك','الدعم الحكومي','ملاحظات','تأمينات تتحملها الشركة'];
+      var aoa=[hd].concat(d.rows.map(function(r){ calcPay(r,d.cfg); return [r.id,r.name,r.dept,r.basic,r.housing,r.transport,r.other,r.total,+r.days,r.due,+r.absent||0,+r.late||0,r.absentVal,r.lateVal,r.gosi,+r.loan||0,+r.otherDed||0,r.ded,+r.overtime||0,+r.ticket||0,+r.eosPay||0,r.net,r.iban,r.bank,r.supAmt||0,r.note||'',r.gosiCo||0]; }));
+      dlXlsx('مسير رواتب '+d.month+'.xlsx', aoa, d.month, [0,22]);
+    };
+  });
+}
+function payDataView(el){
+  return call('payData').then(function(list){
+    S._payData=list;
+    var tot=list.reduce(function(a,x){return a+x.total;},0), miss=list.filter(function(x){return !x.total;}).length, badIban=list.filter(function(x){return x.total&&(!x.iban||x.ibanOk===false);}).length;
+    el.innerHTML='<div class="grid g-kpi">'+kpi('إجمالي الرواتب الشهرية',money(tot),'ريال',null)+kpi('بدون بيانات راتب',miss,'موظف',null,miss?'var(--orange)':'')+kpi('آيبان ناقص أو غلط',badIban,'موظف',null,badIban?'var(--red)':'')+'</div>'+
+      '<div class="row mt"><input class="inp grow" id="pd-q" placeholder="بحث..." style="max-width:300px"><span class="note">دوس على أي موظف عشان تعدّل راتبه وآيبانه</span></div><div class="mt" id="pd-tbl"></div>';
+    function draw(){
+      var q=norm($('pd-q').value), L=list.filter(function(x){ return !q||norm(x.name+' '+x.id+' '+x.dept).indexOf(q)>=0; });
+      $('pd-tbl').innerHTML='<div class="tbl-wrap" style="max-height:620px"><table><thead><tr><th>الموظف</th><th>القسم</th><th>الأساسي</th><th>السكن</th><th>النقل</th><th>أخرى</th><th>الإجمالي</th><th>الآيبان</th><th>البنك</th><th>تأمينات</th><th>دعم حكومي</th></tr></thead><tbody>'+
+        L.map(function(x){ var i=list.indexOf(x); return '<tr class="clk" data-pe="'+i+'"><td><b>'+esc(x.name)+'</b><div class="note" dir="ltr">'+esc(x.id)+'</div></td><td>'+esc(x.dept)+'</td><td class="money">'+money(x.basic)+'</td><td class="money">'+money(x.housing)+'</td><td class="money">'+money(x.transport)+'</td><td class="money">'+money(x.other)+'</td><td class="money"><b>'+(x.total?money(x.total):'<span class="warn">—</span>')+'</b></td><td dir="ltr">'+(x.iban?esc(x.iban.slice(0,6)+'…'+x.iban.slice(-4))+(x.ibanOk===false?' <span class="b b-red">غلط</span>':''):'<span class="warn">—</span>')+'</td><td>'+esc(x.bankName||x.bank||'')+'</td><td>'+esc(x.gosi)+(x.netDeal?' · <span class="b b-blue">صافي</span>':'')+'</td><td>'+(x.sup?esc(x.sup)+' · '+money(x.supAmt):'—')+'</td></tr>'; }).join('')+'</tbody></table></div>';
+      $('pd-tbl').querySelectorAll('[data-pe]').forEach(function(tr){ tr.onclick=function(){ payForm(list[+tr.dataset.pe], function(){ el.innerHTML=spin(); payDataView(el); }); }; });
+    }
+    $('pd-q').addEventListener('input',draw); draw();
+  });
+}
+function payForm(x, done){
+  var f=function(id,label,val,extra){ return '<div class="field"><label for="'+id+'">'+label+'</label><input class="inp" id="'+id+'" value="'+esc(val==null?'':val)+'" '+(extra||'')+'></div>'; };
+  var m=modal('راتب: '+x.name,
+    '<div class="sec-t">الراتب الشهري</div><div class="fgrid">'+f('pf-basic','الراتب الأساسي',x.basic||'','inputmode="decimal"')+f('pf-housing','بدل السكن',x.housing||'','inputmode="decimal"')+f('pf-transport','بدل النقل',x.transport||'','inputmode="decimal"')+f('pf-other','بدلات أخرى',x.other||'','inputmode="decimal"')+'</div><p class="note" id="pf-tot"></p>'+
+    '<div class="sec-t">البنك</div>'+f('pf-iban','الآيبان (IBAN)',x.iban,'dir="ltr" placeholder="SA0000000000000000000000"')+'<p class="note" id="pf-ibanmsg"></p><div class="fgrid">'+f('pf-en','الاسم بالإنجليزية (زي ما في البنك)',x.en,'dir="ltr"')+f('pf-dept','القسم',x.dept)+
+    '<div class="field"><label>نظام التأمينات</label><select class="inp" id="pf-gosi">'+['قديم','جديد','غير خاضع'].map(function(o){return '<option'+(x.gosi===o?' selected':'')+'>'+o+'</option>';}).join('')+'</select><div class="note">قديم 9.75% · جديد 11% (حسب المسجل في التأمينات)</div></div>'+
+    '<div class="field"><label>اتفاق راتب صافي؟</label><select class="inp" id="pf-net"><option value="لا">لا — التأمينات بتتخصم من الموظف</option><option value="نعم"'+(x.netDeal?' selected':'')+'>نعم — الشركة تتحمل التأمينات</option></select></div></div>'+
+    '<div class="sec-t">الدعم الحكومي (دعم التوظيف / هدف ...)</div><div class="fgrid">'+f('pf-sup','اسم البرنامج',x.sup,'list="pf-supl" placeholder="مثال: دعم التوظيف - هدف"')+'<datalist id="pf-supl"><option value="دعم التوظيف - هدف"><option value="تمهير"><option value="دعم التدريب على رأس العمل"><option value="دعم الأجور"></datalist>'+
+    f('pf-supamt','قيمة الدعم الشهري (ريال)',x.supAmt||'','inputmode="decimal"')+f('pf-supfrom','أول شهر بينزل فيه الدعم',x.supFrom,'type="date"')+f('pf-supto','آخر شهر للدعم',x.supTo,'type="date"')+'</div><p class="note">الدعم ده بينزل للشركة، ومش بيأثر على صافي راتب الموظف. بيظهر في المسير كمبلغ متوقع للشركة.</p>'+
+    f('pf-note','ملاحظات',x.note),
+    '<button class="btn primary" id="pf-ok">حفظ</button><button class="btn" id="pf-c">إلغاء</button>','sm');
+  function upd(){ var t=['basic','housing','transport','other'].reduce(function(a,k){return a+(+digits(m.q('#pf-'+k).value)||0);},0); m.q('#pf-tot').textContent='الإجمالي: '+money(t)+' ريال';
+    var ib=m.q('#pf-iban').value.replace(/\s+/g,'').toUpperCase(), msg=m.q('#pf-ibanmsg'), BN={'05':'مصرف الإنماء (INMA)','10':'البنك الأهلي (NCBK)','15':'بنك البلاد (ALBI)','20':'بنك الرياض (RIBL)','30':'العربي الوطني (ARNB)','40':'السعودي الأول (SABB)','45':'السعودي الأول (SABB)','55':'السعودي الفرنسي (BSFR)','60':'بنك الجزيرة (BJAZ)','65':'السعودي للاستثمار (SIBC)','80':'مصرف الراجحي (RJHI)'};
+    msg.innerHTML = !ib?'':(!/^SA\d{22}$/.test(ib)?'<span class="warn">لازم يبدأ بـ SA وبعده 22 رقم ('+Math.max(0,ib.length-2)+' لحد دلوقتي)</span>':'✔ '+(BN[ib.substr(4,2)]||'بنك كود '+ib.substr(4,2))); }
+  m.el.addEventListener('input',upd); upd();
+  m.q('#pf-c').onclick=m.close;
+  m.q('#pf-ok').onclick=function(){ var b=this; busy(b,true); var g=function(k){return m.q('#pf-'+k).value;};
+    call('savePay',{id:x.id,basic:digits(g('basic')),housing:digits(g('housing')),transport:digits(g('transport')),other:digits(g('other')),iban:g('iban'),en:g('en'),dept:g('dept'),gosi:g('gosi'),netDeal:g('net'),sup:g('sup'),supAmt:digits(g('supamt')),supFrom:g('supfrom'),supTo:g('supto'),note:g('note')})
+      .then(function(){ m.close(); toast('✅ اتحفظ'); done&&done(); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+}
+function paySupView(el){
+  return call('payData').then(function(list){
+    var t=todayStr(), m=t.slice(0,7);
+    var L=list.filter(function(x){return x.sup;}).map(function(x){
+      var st= x.supFrom&&x.supFrom.slice(0,7)>m?'لم يبدأ': (x.supTo&&x.supTo.slice(0,7)<m?'انتهى':'ساري');
+      var left=0; if (x.supTo){ var a=(st==='لم يبدأ'?x.supFrom:t), y1=+a.slice(0,4), m1=+a.slice(5,7), y2=+x.supTo.slice(0,4), m2=+x.supTo.slice(5,7); left=Math.max(0,(y2-y1)*12+(m2-m1)+1); }
+      return {x:x, st:st, left:left, remain:left*x.supAmt};
+    });
+    var month=L.filter(function(r){return r.st==='ساري';}).reduce(function(a,r){return a+r.x.supAmt;},0), remain=L.reduce(function(a,r){return a+(r.st!=='انتهى'?r.remain:0);},0);
+    el.innerHTML='<div class="grid g-kpi">'+kpi('موظفين عليهم دعم',L.length,'',null)+kpi('الدعم المتوقع الشهر ده',money(month),'ريال',null,'var(--green)')+kpi('إجمالي الدعم الباقي',money(remain),'لحد نهاية البرامج',null)+'</div>'+
+      '<p class="note mt">بتضيف الدعم من «بيانات الرواتب» ← الموظف ← الدعم الحكومي (اسم البرنامج، والقيمة الشهرية، وأول وآخر شهر).</p>'+
+      table(['الموظف','البرنامج','القيمة الشهرية','من','إلى','الحالة','شهور متبقية','المبلغ المتبقي'], L.map(function(r){ return [r.x.name, r.x.sup, money(r.x.supAmt), r.x.supFrom||'—', r.x.supTo||'—', r.st, r.left||'—', r.remain?money(r.remain):'—']; }), {empty:'لسه مفيش موظفين عليهم دعم حكومي'});
+  });
+}
+
+/* ============ نهاية الخدمة ============ */
+function vEos(el){
+  return Promise.all([call('eosList'), ensureEmps()]).then(function(r){
+    var d=r[0];
+    el.innerHTML='<h2 class="pg">مخالصة نهاية الخدمة</h2><p class="pg-sub">مكافأة نهاية الخدمة وتعويض رصيد الإجازات حسب نظام العمل السعودي، وكل حاجة بتختلف حسب سبب الانتهاء</p>'+
+      '<div class="card no-print"><div class="fgrid">'+
+      '<div class="field"><label>الموظف</label>'+empSelect('eo-id')+'<div class="note" id="eo-nm"></div></div>'+
+      '<div class="field"><label>آخر يوم عمل</label><input type="date" class="inp" id="eo-end" value="'+todayStr()+'"></div>'+
+      '<div class="field" style="grid-column:1/-1"><label>سبب انتهاء الخدمة</label><select class="inp" id="eo-r">'+d.reasons.map(function(x){return '<option value="'+x.k+'">'+esc(x.t)+' — '+esc(x.art)+'</option>';}).join('')+'</select></div>'+
+      '<div class="field"><label>نوع العقد</label><select class="inp" id="eo-ct"><option value="fixed">محدد المدة</option><option value="open">غير محدد المدة</option></select></div>'+
+      '<div class="field"><label>تاريخ الانضمام (لو مختلف عن الشيت)</label><input type="date" class="inp" id="eo-join"></div>'+
+      '<div class="field"><label>رصيد الإجازات بالأيام (فاضي = من الشيت)</label><input class="inp" id="eo-ld" inputmode="decimal"></div>'+
+      '<div class="field"><label>أيام راتب مستحقة لسه ما اتصرفتش</label><input class="inp" id="eo-sd" inputmode="decimal" value="0"></div>'+
+      '<div class="field"><label>هل اتعملت مهلة الإشعار؟</label><select class="inp" id="eo-ns"><option value="yes">أيوه</option><option value="no">لا (بدل إشعار)</option></select></div>'+
+      '<div class="field"><label>أيام مهلة الإشعار</label><input class="inp" id="eo-nd" inputmode="numeric" value="60"></div>'+
+      '<div class="field"><label>بدل تذاكر مستحق</label><input class="inp" id="eo-tk" inputmode="decimal" value="0"></div>'+
+      '<div class="field"><label>إضافات أخرى</label><input class="inp" id="eo-ad" inputmode="decimal" value="0"></div>'+
+      '<div class="field"><label>خصومات (سلف، عهد...)</label><input class="inp" id="eo-dd" inputmode="decimal" value="0"></div>'+
+      '</div><button class="btn primary" id="eo-go">احسب المخالصة</button></div><div id="eo-res" class="mt"></div>'+
+      '<div class="card mt no-print"><h3>المخالصات المحفوظة</h3>'+table(['التاريخ','الاسم','آخر يوم','السبب','المكافأة','تعويض الإجازات','الإجمالي'], d.saved.map(function(x){return [x[0],x[2],x[4],x[6],money(x[9]),money(x[11]),money(x[18])];}), {empty:'لسه مفيش'})+'</div>';
+    wireEmpName({q:function(s){return el.querySelector(s);}},'eo-id','eo-nm');
+    function payload(){ var g=function(i){return $(i).value;}; return {id:digits(g('eo-id')).trim(),end:g('eo-end'),reason:g('eo-r'),contractType:g('eo-ct'),join:g('eo-join'),leaveDays:digits(g('eo-ld')),salaryDays:digits(g('eo-sd')),noticeServed:g('eo-ns'),noticeDays:digits(g('eo-nd')),ticket:digits(g('eo-tk')),additions:digits(g('eo-ad')),deductions:digits(g('eo-dd'))}; }
+    $('eo-go').onclick=function(){ var b=this; busy(b,true);
+      call('eosCalc',payload()).then(function(x){ busy(b,false); $('eo-res').innerHTML=eosDoc(x)+'<div class="row mt no-print"><button class="btn primary" id="eo-save">💾 حفظ المخالصة</button><button class="btn" id="eo-print">🖨️ طباعة</button></div>';
+        $('eo-print').onclick=function(){ window.print(); };
+        $('eo-save').onclick=function(){ var bb=this; busy(bb,true); call('eosSave',payload()).then(function(){ toast('✅ اتحفظت في شيت «📄 مخالصات نهاية الخدمة»'); go('eos'); }).catch(function(e){ busy(bb,false); toast(e.message,true); }); };
+      }).catch(function(e){ busy(b,false); $('eo-res').innerHTML='<div class="err">'+esc(e.message)+'</div>'; }); };
+  });
+}
+function eosDoc(x){
+  var sv=x.service, row=function(a,b,c){ return '<tr><td>'+a+'</td><td>'+(c||'')+'</td><td class="money" style="text-align:left">'+money(b)+'</td></tr>'; };
+  return '<div class="eos-doc" id="print-area"><div class="row between"><div><h2>مخالصة نهاية خدمة</h2><div style="color:#555">'+esc(x.company)+'</div></div><div style="color:#555;font-size:13px">التاريخ: '+todayStr()+'</div></div>'+
+    '<table class="mt"><tbody><tr><th>الموظف</th><td>'+esc(x.emp.name)+'</td><th>رقم الإقامة / الهوية</th><td dir="ltr">'+esc(x.emp.id)+'</td></tr><tr><th>المهنة</th><td>'+esc(x.emp.job||'')+'</td><th>الجنسية</th><td>'+esc(x.emp.nat||x.emp.group)+'</td></tr>'+
+    '<tr><th>تاريخ الانضمام</th><td>'+esc(x.join)+'</td><th>آخر يوم عمل</th><td>'+esc(x.end)+'</td></tr><tr><th>مدة الخدمة</th><td>'+sv.y+' سنة و '+sv.m+' شهر و '+sv.d+' يوم ('+sv.years.toFixed(2)+' سنة)</td><th>سبب الانتهاء</th><td>'+esc(x.reason.t)+'<br><small>'+esc(x.reason.art)+'</small></td></tr></tbody></table>'+
+    '<table class="mt"><thead><tr><th>البند</th><th>طريقة الحساب</th><th style="text-align:left">المبلغ (ريال)</th></tr></thead><tbody>'+
+    row('مكافأة نهاية الخدمة', x.eos, 'أجر المكافأة ('+esc(x.wage.eosBase)+') '+money(x.wage.eosWage)+' × [نص شهر عن أول 5 سنين + شهر عن كل سنة بعدها] = '+money(x.eosFull)+' — '+esc(x.factorTxt))+
+    row('تعويض رصيد الإجازات', x.leavePay, money(x.leaveDays)+' يوم × ('+esc(x.wage.leaveBase)+' '+money(x.wage.leaveWage)+' ÷ 30) — المادة 111')+
+    (x.comp?row('تعويض الإنهاء (المادة 77)', x.comp, esc(x.compTxt)):'')+
+    (x.notice?row('بدل مهلة الإشعار (المادة 75)', x.notice, x.noticeDays+' يوم'):'')+
+    (x.salaryDue?row('راتب أيام مستحقة', x.salaryDue, x.salaryDays+' يوم'):'')+
+    (x.ticket?row('بدل تذاكر', x.ticket, ''):'')+(x.additions?row('إضافات أخرى', x.additions, ''):'')+(x.deductions?row('خصومات', -x.deductions, 'سلف / عهد'):'')+
+    '<tr class="grand"><td>الإجمالي المستحق</td><td></td><td class="money" style="text-align:left">'+money(x.total)+'</td></tr></tbody></table>'+
+    (x.reason.note?'<p style="color:#b45309;font-size:13px">⚠️ '+esc(x.reason.note)+'</p>':'')+
+    '<p style="color:#555;font-size:12.5px">الحساب حسب نظام العمل السعودي (المواد 84، 85، 87، 77، 111). المبالغ تقديرية، ويفضّل مراجعتها مع العقد ولائحة الشركة قبل الاعتماد.</p>'+
+    '<div class="sig"><div>توقيع الموظف</div><div>الموارد البشرية</div></div></div>';
 }
 
 /* ============ البداية ============ */
