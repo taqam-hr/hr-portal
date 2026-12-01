@@ -256,6 +256,14 @@ tbody tr:nth-child(even){background:color-mix(in srgb,var(--hover) 45%,transpare
   .ov{padding:0}
   .md{border-radius:0;min-height:100vh}
 }
+.evq{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.evq-t{font-weight:600;flex:1;min-width:180px}
+.evq-s{display:flex;gap:6px}
+.evq-s button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer;color:var(--muted)}
+.evq-s button.on{background:var(--brand,#0f766e);color:#fff;border-color:transparent}
+.evbar{display:grid;grid-template-columns:1fr 120px 40px;gap:10px;align-items:center;padding:5px 0}
+.evbar-v{height:8px;border-radius:6px;background:var(--line);overflow:hidden}
+.evbar-v i{display:block;height:100%;background:var(--brand,#0f766e)}
 </style>
 </head>
 <body>
@@ -476,7 +484,8 @@ var VIEWS = {
   myatt: { t:'حضوري', self:true, fn: vMyAtt },
   team:  { t:'فريقي', mgr:true, fn: vTeam },
   leave: { t:'طلب إجازة', self:true, fn: vLeave },
-  myreq: { t:'طلباتي', self:true, fn: vMyReq }
+  myreq: { t:'طلباتي', self:true, fn: vMyReq },
+  evals: { t:'تقييم الأداء', ev:true, fn: vEvals }
 };
 function allowedViews(){
   return Object.keys(VIEWS).filter(function(k){
@@ -485,6 +494,7 @@ function allowedViews(){
     if (v.staff) return isStaff();
     if (v.self) return !!S.user.empId;
     if (v.mgr) return !!S.user.isMgr;
+    if (v.ev) return isStaff() || !!S.user.isMgr;
     return false;
   });
 }
@@ -504,10 +514,11 @@ var ICONS={
   myatt:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   team:'<circle cx="12" cy="7" r="3"/><circle cx="5" cy="17" r="2.5"/><circle cx="19" cy="17" r="2.5"/><path d="M12 10v3M12 13l-5 2.5M12 13l5 2.5"/>',
   leave:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/>',
-  myreq:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>'
+  myreq:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+  evals:'<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>'
 };
 function ico(k){ return '<svg viewBox="0 0 24 24">'+(ICONS[k]||'')+'</svg>'; }
-var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','docs']],['العمليات اليومية',['reqs','att','lt']],['المالية',['pay','eos']],['الإدارة',['nq','act','set']],['حسابي',['me','myatt','team','leave','myreq']]];
+var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','docs']],['العمليات اليومية',['reqs','att','lt']],['المالية',['pay','eos']],['الإدارة',['nq','act','set']],['الأداء',['evals']],['حسابي',['me','myatt','team','leave','myreq']]];
 var NAV_SHORT={dash:'الرئيسية',emps:'الموظفين',reqs:'الطلبات',att:'الحضور',me:'ملفي',myatt:'حضوري',leave:'إجازة',myreq:'طلباتي',team:'فريقي',pay:'الرواتب'};
 function toggleSide(open){ $('side').classList.toggle('open',open); $('scrim').classList.toggle('open',open); }
 function startApp(){
@@ -519,7 +530,7 @@ function startApp(){
   NAV_GROUPS.forEach(function(g){
     var items=g[1].filter(function(k){ return tabs.indexOf(k)>=0; }); if (!items.length) return;
     if (g[0] && (staff || g[0]!=='حسابي')) html+='<div class="grp">'+g[0]+'</div>';
-    items.forEach(function(k){ html+='<button data-v="'+k+'">'+ico(k)+'<span class="lbl">'+VIEWS[k].t+'</span>'+(k==='reqs'?'<span class="cnt hidden" id="cnt-req"></span>':'')+'</button>'; });
+    items.forEach(function(k){ html+='<button data-v="'+k+'">'+ico(k)+'<span class="lbl">'+VIEWS[k].t+'</span>'+(k==='reqs'?'<span class="cnt hidden" id="cnt-req"></span>':'')+(k==='evals'?'<span class="cnt hidden" id="cnt-ev"></span>':'')+'</button>'; });
   });
   $('tabs').innerHTML=html;
   $('tabs').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ go(b.dataset.v); }; });
@@ -532,6 +543,8 @@ function startApp(){
   $('scrim').onclick=function(){ toggleSide(false); };
   var h=(location.hash||'').replace('#','');
   go(tabs.indexOf(h)>=0 ? h : tabs[0]);
+  if (tabs.indexOf('evals')>=0) refreshEvCount();
+  try { if (isHR() && typeof apiUrl==='function' && apiUrl() && /\/macros\/s\/([\w-]+)\//.test(apiUrl())) call('setPortal',{url:location.origin+location.pathname+'?c='+apiUrl().match(/\/macros\/s\/([\w-]+)\//)[1]}).catch(function(){}); } catch(e){}
 }
 function go(v){
   S.view=v;
@@ -560,6 +573,7 @@ function vDash(el){
       kpi('نسبة السعودة', pct(ratio), band? ('النطاق: '+band.name) : (d.nitaqat.activity||''), 'nq')+
       kpi('طلبات قيد المراجعة', d.pending, 'طلبات إجازة','reqs')+
       kpi('الحاضرون اليوم', d.present||0, 'سجّلوا الدخول','att')+
+      (d.evals?kpi('تقييمات الأداء', (d.evals.pend||0)+(d.evals.sub||0), 'لدى المقيّمين '+(d.evals.pend||0)+' · بانتظار القرار '+(d.evals.sub||0)+(d.evals.late?' · متأخرة '+d.evals.late:'')+(d.evals.obj?' · اعتراضات '+d.evals.obj:''),'evals',(d.evals.late||d.evals.obj)?'var(--red)':''):'')+
       kpi('في إجازة اليوم', d.onLeave.length, 'موظف', null)+
       kpi('مستندات منتهية', c['منتهي']||0, 'تجديد فوري','docs', (c['منتهي']||0)?'var(--red)':'')+
       kpi('تنتهي خلال 30 يوم', c['خلال 30 يوم']||0, 'خلال 31–90: '+((c['خلال 60 يوم']||0)+(c['خلال 90 يوم']||0)),'docs', (c['خلال 30 يوم']||0)?'var(--orange)':'')+
@@ -1020,7 +1034,7 @@ function bandsBar(r){
 /* ---------- الإعدادات ---------- */
 function vSettings(el){
   return call('getSettings').then(function(list){
-    var groups=[['عام',['اسم الشركة','اسم النظام','اللون الرئيسي','بادئة الرقم الوظيفي']],['الرسائل والتجربة',['وضع التجربة','بريد مدير النظام','بريد إشعارات HR']],['الطلبات والدخول',['السماح للموظفين بتقديم طلبات','موافقة الإجازات','مدة الجلسة (ساعات)']],['نطاقات',['مستبعدون من نطاقات']],['الرواتب ونهاية الخدمة',['نسبة التأمينات - النظام القديم %','نسبة التأمينات - النظام الجديد %','الحد الأعلى لأجر التأمينات','خصم الغياب والتأخير من الحضور','ساعات العمل اليومية','أجر نهاية الخدمة','أجر رصيد الإجازات']],['الحضور والانصراف',['تفعيل الحضور والانصراف','بداية الدوام','نهاية الدوام','سماحية التأخير (دقائق)','منع التسجيل خارج النطاق','أقصى دقة مقبولة للموقع (متر)','ربط الموظف بمكان عمله']]];
+    var groups=[['عام',['اسم الشركة','اسم النظام','اللون الرئيسي','بادئة الرقم الوظيفي']],['الرسائل والتجربة',['وضع التجربة','بريد مدير النظام','بريد إشعارات HR']],['الطلبات والدخول',['السماح للموظفين بتقديم طلبات','موافقة الإجازات','مدة الجلسة (ساعات)']],['نطاقات',['مستبعدون من نطاقات']],['الرواتب ونهاية الخدمة',['نسبة التأمينات - النظام القديم %','نسبة التأمينات - النظام الجديد %','الحد الأعلى لأجر التأمينات','خصم الغياب والتأخير من الحضور','ساعات العمل اليومية','أجر نهاية الخدمة','أجر رصيد الإجازات']],['الحضور والانصراف',['تفعيل الحضور والانصراف','بداية الدوام','نهاية الدوام','سماحية التأخير (دقائق)','منع التسجيل خارج النطاق','أقصى دقة مقبولة للموقع (متر)','ربط الموظف بمكان عمله']],['تقييم الأداء',['تفعيل تقييم الأداء','مدة فترة التجربة (يوم)','تنبيه تقييم التجربة قبل (يوم)','تنبيه التقييم السنوي قبل (يوم)','تذكير المقيّم كل (يوم)','يُعد التقييم متأخراً بعد (يوم)']]];
     var used={}, h='<h2 class="pg">الإعدادات</h2><p class="pg-sub">تُحفظ التغييرات في ورقة «⚙️ إعدادات النظام» وتُطبَّق فوراً</p><div id="st-err"></div>';
     function field(it){
       used[it.k]=1; var id='set-'+Object.keys(used).length, inp;
@@ -1079,6 +1093,7 @@ function permForm(x){
 function vTeam(el){
   return call('team').then(function(d){
     var h='<h2 class="pg">فريقي</h2><p class="pg-sub">'+d.members.length+' موظف تحت إدارتك · الموافقة: '+esc(d.mode)+'</p>';
+    if (d.evals && d.evals.length) h+='<div class="card" style="border-color:var(--orange)"><h3>⭐ تقييمات أداء مطلوبة منك ('+d.evals.length+')</h3>'+evPendingCards(d.evals)+'</div>';
     h+='<div class="card"><h3>طلبات بانتظار موافقتك ('+d.pending.length+')</h3>'+(d.pending.length?'<div class="list">'+d.pending.map(function(r){
       return '<div class="item" style="flex-wrap:wrap"><div class="av">'+esc(initials(r.name))+'</div><div class="main"><b>'+esc(r.name)+'</b><span>'+esc(r.type)+' · '+esc(r.start)+' ← العودة '+esc(r.ret)+' · '+esc(r.days)+' يوم · رصيده '+num(r.bal)+'</span>'+(r.note?'<span><br>'+esc(r.note)+'</span>':'')+'</div><div class="row" style="width:100%;justify-content:flex-end"><button class="btn sm ok" data-mok="'+esc(r.no)+'">✓ موافقة</button><button class="btn sm danger" data-mno="'+esc(r.no)+'">✕ رفض</button></div></div>';
     }).join('')+'</div>':'<div class="empty">لا توجد طلبات بانتظارك 👌</div>')+'</div>';
@@ -1086,6 +1101,7 @@ function vTeam(el){
     h+='<div class="card mt"><h3>الفريق</h3>'+table(['الموظف','المهنة','مكان العمل','رصيد الإجازة'], d.members.map(function(x){ return [x.name,x.job,x.site,x.bal===undefined?'—':x.bal]; }))+'</div>';
     h+='<div class="card mt"><h3>آخر الطلبات</h3>'+table(['رقم','الموظف','النوع','من','العودة','الحالة'], d.history.map(function(r){ return [r.no,r.name,r.type,r.start,r.ret,r.st]; }), {empty:'لا يوجد'})+'</div>';
     el.innerHTML=h;
+    el.querySelectorAll('[data-evf]').forEach(function(b){ b.onclick=function(){ evFormModal(b.dataset.evf); }; });
     el.querySelectorAll('[data-mok]').forEach(function(b){ b.onclick=function(){ mgrDecide(b.dataset.mok,true); }; });
     el.querySelectorAll('[data-mno]').forEach(function(b){ b.onclick=function(){ mgrDecide(b.dataset.mno,false); }; });
   });
@@ -1109,8 +1125,8 @@ function vMe(el){
   return call('me').then(function(p){
     if (!p) { el.innerHTML='<div class="empty">هذا الحساب غير مرتبط بملف موظف.</div>'; return; }
     S.cache.me=p;
-    el.innerHTML='<div class="row between"><div><h2 class="pg">أهلاً، '+esc(String(p.emp.name).split(' ')[0])+' 👋</h2><p class="pg-sub">ملفك لدى الموارد البشرية</p></div><button class="btn primary" data-go="leave">+ طلب إجازة</button></div><div class="card">'+profileHtml(p,true)+'</div>';
-    bindCommon(el);
+    el.innerHTML='<div class="row between"><div><h2 class="pg">أهلاً، '+esc(String(p.emp.name).split(' ')[0])+' 👋</h2><p class="pg-sub">ملفك لدى الموارد البشرية</p></div><button class="btn primary" data-go="leave">+ طلب إجازة</button></div><div class="card">'+profileHtml(p,true)+'</div>'+myEvalsCard(p.evals);
+    bindCommon(el); bindMyEvals(el, p.evals||[]);
   });
 }
 
@@ -1503,6 +1519,174 @@ function paySupView(el){
 }
 
 /* ============ نهاية الخدمة ============ */
+/* ---------- تقييم الأداء ---------- */
+var EV_ST_CLS={'عند المقيّم':'b-amber','بانتظار قرار الإدارة':'b-blue','مكتمل':'b-green','ملغى':'b-gray'};
+function evBadge(r){ return r.late?'<span class="b b-red">🔴 متأخر</span>':'<span class="b '+(EV_ST_CLS[r.st]||'b-gray')+'">'+esc(r.st)+'</span>'; }
+function evDue(r){ return r.left===null||r.left===undefined?'':(r.left>=0?'باقي '+r.left+' يوم':'منذ '+(-r.left)+' يوم'); }
+function refreshEvCount(){ call('evalMine').then(function(d){ var c=$('cnt-ev'); if (!c) return; var n=d.pending.length; c.textContent=n; c.classList.toggle('hidden',!n); S._evMine=d; }).catch(function(){}); }
+function evPendingCards(list){
+  if (!list.length) return '<div class="empty">لا توجد تقييمات مطلوبة منك حالياً 👌</div>';
+  return '<div class="list">'+list.map(function(r){
+    return '<div class="item"><div class="av">'+esc(initials(r.name))+'</div><div class="main"><b>'+esc(r.name)+'</b><span>'+esc(r.job||'')+' · تقييم '+esc(r.type)+' · '+(r.type==='فترة التجربة'?'تنتهي فترة التجربة':'ينتهي العقد')+' '+esc(r.due)+' ('+evDue(r)+')</span></div>'+(r.late?'<span class="b b-red">متأخر</span>':'')+'<button class="btn sm primary" data-evf="'+esc(r.no)+'">ابدأ التقييم ←</button></div>';
+  }).join('')+'</div>';
+}
+function vEvals(el){
+  return Promise.all([call('evalMine'), isStaff()?call('evalList'):Promise.resolve(null)]).then(function(res){
+    var mine=res[0], L=res[1]; S._evMine=mine;
+    var c=$('cnt-ev'); if (c){ c.textContent=mine.pending.length; c.classList.toggle('hidden',!mine.pending.length); }
+    var h='<div class="row between"><div><h2 class="pg">تقييم الأداء</h2><p class="pg-sub">تقييم فترة التجربة قبل انتهائها، والتقييم السنوي قبل نهاية العقد — يُرسل تلقائياً إلى المدير المباشر</p></div>'+(isHR()?'<button class="btn primary" id="ev-new">+ تقييم يدوي</button>':'')+'</div>';
+    if (mine.pending.length || !L) h+='<div class="card"><h3>📋 مطلوبة منك ('+mine.pending.length+')</h3>'+evPendingCards(mine.pending)+'</div>';
+    if (L){
+      var k=L.counts;
+      h+='<div class="seg mt" id="ev-f"><button class="on" data-f="">الكل</button><button data-f="عند المقيّم">لدى المقيّمين '+k.pend+'</button><button data-f="late">🔴 متأخرة '+k.late+'</button><button data-f="بانتظار قرار الإدارة">بانتظار القرار '+k.sub+'</button><button data-f="مكتمل">مكتملة '+k.done+'</button><button data-f="obj">اعتراضات '+k.obj+'</button></div>'+
+        '<div class="row mt"><input class="inp grow" id="ev-q" placeholder="بحث بالاسم أو الرقم أو المقيّم..." style="max-width:320px"><select class="inp" id="ev-t" style="width:auto"><option value="">كل الأنواع</option><option>فترة التجربة</option><option>سنوي</option></select></div><div class="mt" id="ev-tbl"></div>';
+    }
+    if (!L && mine.done.length) h+='<div class="card mt"><h3>تقييمات أجريتها</h3>'+table(['الموظف','النوع','التاريخ','الدرجة','التوصية','الحالة'], mine.done.map(function(r){ return [r.name, r.type, r.at, r.pct===''?'—':r.pct+'%', r.rec, r.st]; }))+'</div>';
+    h+='<p class="note mt">الأسئلة تُعدَّل من ورقة «📝 أسئلة التقييم» في الجدول، ويمكن تخصيص أسئلة لكل مجال أو مسمى وظيفي.</p>';
+    el.innerHTML=h;
+    el.querySelectorAll('[data-evf]').forEach(function(b){ b.onclick=function(){ evFormModal(b.dataset.evf); }; });
+    if ($('ev-new')) $('ev-new').onclick=evNewModal;
+    if (!L) return;
+    var f='';
+    function draw(){
+      var q=norm($('ev-q').value), ty=$('ev-t').value;
+      var rows=L.rows.filter(function(r){
+        if (ty && r.type!==ty) return false;
+        if (f==='late' && !r.late) return false; if (f==='obj' && !r.obj) return false;
+        if (f && f!=='late' && f!=='obj' && r.st!==f) return false;
+        return !q || norm([r.name,r.id,r.evName,r.job].join(' ')).indexOf(q)>=0;
+      });
+      $('ev-tbl').innerHTML=rows.length?'<div class="tbl-wrap"><table><thead><tr><th>الموظف</th><th>النوع</th><th>المقيّم</th><th>الموعد</th><th>الحالة</th><th>الدرجة</th><th>التوصية</th><th>الزيادة</th></tr></thead><tbody>'+rows.map(function(r){
+        return '<tr class="clk" data-ev="'+esc(r.no)+'"><td><b>'+esc(r.name)+'</b><div class="note" dir="ltr">'+esc(r.id)+'</div></td><td>'+esc(r.type)+'</td><td>'+esc(r.evName)+'</td><td>'+esc(r.due)+'<div class="note">'+evDue(r)+'</div></td><td>'+evBadge(r)+(r.obj?' <span class="b b-red">اعتراض</span>':'')+'</td><td>'+(r.pct===''?'—':'<b>'+r.pct+'%</b>')+'</td><td>'+esc(r.rec||'—')+(r.dec?'<div class="note">القرار: '+esc(r.dec)+'</div>':'')+'</td><td class="money">'+(r.decAmt?money(r.decAmt)+' ✔':r.rAmt?money(r.rAmt)+'<div class="note">'+r.rPct+'%</div>':'—')+'</td></tr>';
+      }).join('')+'</tbody></table></div>':'<div class="empty">لا توجد تقييمات</div>';
+      $('ev-tbl').querySelectorAll('[data-ev]').forEach(function(tr){ tr.onclick=function(){ evDetail(tr.dataset.ev); }; });
+    }
+    $('ev-f').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ f=b.dataset.f; $('ev-f').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); draw(); }; });
+    $('ev-q').addEventListener('input',draw); $('ev-t').addEventListener('change',draw);
+    draw();
+  });
+}
+function evFormModal(no){
+  var m=modal('تقييم الأداء', spin(), '', 'lg');
+  call('evalForm',{no:no}).then(function(d){
+    var r=d.ev, e=d.emp, ann=r.type==='سنوي';
+    m.q('.md-h h3').textContent='تقييم '+r.type+' — '+e.name;
+    var h='<div class="result" style="margin-top:0"><b>'+esc(e.name)+'</b> <span class="note" dir="ltr">'+esc(e.id)+'</span><div class="note">'+esc([e.job,e.site].filter(Boolean).join(' · '))+(e.join?' · الانضمام '+esc(e.join):'')+' · '+(ann?'نهاية العقد ':'نهاية فترة التجربة ')+esc(r.due)+'</div></div><div id="evf-err"></div>';
+    h+='<div class="sec-t">التقييم (1 = ضعيف · 5 = ممتاز)</div>';
+    d.questions.forEach(function(q,i){
+      if (q.t==='score') h+='<div class="evq"><div class="evq-t">'+esc(q.q)+'</div><div class="evq-s" data-q="'+i+'">'+[1,2,3,4,5].map(function(n){ return '<button type="button" data-v="'+n+'">'+n+'</button>'; }).join('')+'</div></div>';
+      else h+='<div class="field"><label>'+esc(q.q)+'</label><textarea class="inp" data-qt="'+i+'"></textarea></div>';
+    });
+    h+='<div class="result" id="evf-avg" style="margin:10px 0">الدرجة: —</div>';
+    h+='<div class="field"><label>'+(ann?'الإيجابيات':'نقاط القوة')+' <span class="req">*</span></label><textarea class="inp" id="evf-pos"></textarea></div>'+
+       '<div class="field"><label>'+(ann?'السلبيات':'الملاحظات / نقاط تحتاج تحسيناً')+' <span class="req">*</span></label><textarea class="inp" id="evf-neg"></textarea></div>'+
+       '<div class="field"><label>'+(ann?'خطة التطوير: كيف نعالج السلبيات؟':'ملاحظات إضافية / مثال على أدائه')+'</label><textarea class="inp" id="evf-plan"></textarea></div>';
+    h+='<div class="sec-t">التوصية <span class="req">*</span></div><div class="seg" id="evf-rec">'+d.recs.map(function(x){ return '<button type="button" data-r="'+esc(x)+'">'+esc(x)+'</button>'; }).join('')+'</div>';
+    if (!ann) h+='<div class="field mt hidden" id="evf-extw"><label>مدة التمديد المقترحة (يوم)</label><input class="inp" id="evf-ext" inputmode="numeric" value="90"><p class="note">الحد الأقصى لفترة التجربة 180 يوماً باتفاق مكتوب (المادة 53).</p></div>';
+    if (ann) h+='<div id="evf-raise" class="mt"><div class="sec-t">الزيادة المقترحة</div><div class="fgrid"><div class="field"><label>مبلغ (ريال)</label><input class="inp" id="evf-amt" inputmode="decimal"></div><div class="field"><label>أو نسبة %</label><input class="inp" id="evf-pct" inputmode="decimal"></div></div><div class="result" id="evf-sal" style="margin:0">الراتب الحالي: '+money(d.salary)+' ريال</div></div>';
+    m.q('.md-b').innerHTML=h;
+    var f=document.createElement('div'); f.className='md-f'; f.innerHTML='<button class="btn primary" id="evf-ok">إرسال التقييم</button><button class="btn" id="evf-x">إلغاء</button>'; m.q('.md').appendChild(f);
+    m.q('#evf-x').onclick=m.close;
+    var ans={}, rec='';
+    function avg(){ var s=0,n=0; d.questions.forEach(function(q,i){ if (q.t==='score' && ans[i]){ s+=ans[i]; n++; } }); var tot=d.questions.filter(function(q){return q.t==='score';}).length; var p=n?Math.round(s/n/5*1000)/10:0; m.q('#evf-avg').innerHTML='الدرجة: <b>'+(n?p+'%':'—')+'</b> '+(n?'('+(p>=90?'ممتاز':p>=80?'جيد جداً':p>=70?'جيد':p>=60?'مقبول':'ضعيف')+')':'')+' <span class="note">· '+n+' من '+tot+'</span>'; }
+    m.el.querySelectorAll('.evq-s').forEach(function(g){ g.querySelectorAll('button').forEach(function(b){ b.onclick=function(){ ans[g.dataset.q]=+b.dataset.v; g.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', +x.dataset.v<=+b.dataset.v); }); avg(); }; }); });
+    m.q('#evf-rec').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ rec=b.dataset.r; m.q('#evf-rec').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);});
+      var ew=m.q('#evf-extw'); if (ew) ew.classList.toggle('hidden', rec!=='تمديد فترة التجربة');
+      var rw=m.q('#evf-raise'); if (rw) rw.classList.toggle('hidden', rec==='عدم التجديد'); }; });
+    if (ann){ var sal=d.salary||0;
+      var upd=function(src){ var a=m.q('#evf-amt'), p=m.q('#evf-pct'); var av=+digits(a.value)||0, pv=+digits(p.value)||0;
+        if (src==='a') { p.value = av&&sal ? Math.round(av/sal*10000)/100 : ''; } else { a.value = pv&&sal ? Math.round(sal*pv)/100 : ''; }
+        var amt=+digits(a.value)||0; m.q('#evf-sal').innerHTML='الراتب الحالي: '+money(sal)+' ريال'+(amt?' ← بعد الزيادة: <b>'+money(sal+amt)+' ريال</b>':''); };
+      m.q('#evf-amt').addEventListener('input',function(){upd('a');}); m.q('#evf-pct').addEventListener('input',function(){upd('p');}); }
+    avg();
+    m.q('#evf-ok').onclick=function(){
+      var pl={no:no, answers:{}, rec:rec, pos:m.q('#evf-pos').value, neg:m.q('#evf-neg').value, plan:m.q('#evf-plan').value};
+      d.questions.forEach(function(q,i){ pl.answers[i]= q.t==='score' ? (ans[i]||0) : (m.el.querySelector('[data-qt="'+i+'"]')||{value:''}).value; });
+      if (ann){ pl.rAmt=digits(m.q('#evf-amt').value); pl.rPct=digits(m.q('#evf-pct').value); }
+      if (!ann && m.q('#evf-ext')) pl.extendDays=digits(m.q('#evf-ext').value);
+      var b=this; busy(b,true);
+      call('evalSubmit',pl).then(function(x){ m.close(); toast('✅ أُرسل التقييم — الدرجة '+x.pct+'% ('+x.grade+')'); refreshEvCount(); go(S.view); })
+        .catch(function(e){ busy(b,false); m.q('#evf-err').innerHTML='<div class="err">'+esc(e.message)+'</div>'; m.q('.md-b').scrollTop=0; });
+    };
+  }).catch(function(e){ m.q('.md-b').innerHTML='<div class="err">'+esc(e.message)+'</div>'; });
+}
+function evReport(r){
+  var sc=(r.answers||[]).filter(function(a){return a.t==='score';}), tx=(r.answers||[]).filter(function(a){return a.t!=='score' && a.v;});
+  return '<div class="grid g-kpi">'+kpi('الدرجة', r.pct===''||r.pct===undefined?'—':r.pct+'%', r.grade||'', null)+kpi('التوصية', r.rec||'—', 'المقيّم: '+(r.evName||''), null)+(r.type==='سنوي'?kpi('الزيادة المقترحة', r.rAmt?money(r.rAmt)+' ريال':'—', r.rPct?r.rPct+'%'+(r.newSal?' · الراتب بعدها '+money(r.newSal):''):'', null):'')+'</div>'+
+    (sc.length?'<div class="sec-t">الدرجات</div>'+sc.map(function(a){ return '<div class="evbar"><span>'+esc(a.q)+'</span><span class="evbar-v"><i style="width:'+(a.v*20)+'%"></i></span><b>'+a.v+'/5</b></div>'; }).join(''):'')+
+    tx.map(function(a){ return '<div class="sec-t">'+esc(a.q)+'</div><p>'+esc(a.v)+'</p>'; }).join('')+
+    (r.pos?'<div class="sec-t">'+(r.type==='سنوي'?'الإيجابيات':'نقاط القوة')+'</div><p>'+esc(r.pos)+'</p>':'')+
+    (r.neg?'<div class="sec-t">'+(r.type==='سنوي'?'السلبيات':'الملاحظات')+'</div><p>'+esc(r.neg)+'</p>':'')+
+    (r.plan?'<div class="sec-t">'+(r.type==='سنوي'?'خطة التطوير':'ملاحظات إضافية')+'</div><p>'+esc(r.plan)+'</p>':'');
+}
+function evDetail(no){
+  var m=modal('تقييم الأداء', spin(), '', 'lg');
+  call('evalGet',{no:no}).then(function(r){
+    m.q('.md-h h3').textContent='تقييم '+r.type+' — '+r.name;
+    var h='<div class="row between" style="margin-bottom:10px"><div><span class="note" dir="ltr">'+esc(r.id)+'</span> · '+esc(r.job||'')+' · الموعد '+esc(r.due)+' · رقم التقييم '+esc(r.no)+'</div>'+evBadge(r)+'</div>';
+    if (r.st==='عند المقيّم') h+='<div class="banner" style="margin-top:0">التقييم لدى <b>'+esc(r.evName)+'</b> منذ '+esc(r.created)+(r.remN?' · أُرسل '+r.remN+' تذكير':'')+'</div>';
+    else h+=evReport(r);
+    if (r.dec) h+='<div class="sec-t">قرار الإدارة</div><div class="result" style="margin-top:0"><b>'+esc(r.dec)+'</b>'+(r.decAmt?' · الزيادة المعتمدة '+money(r.decAmt)+' ريال':'')+'<div class="note">'+esc(r.src)+' · سجّله '+esc(r.decBy)+' في '+esc(r.decAt)+(r.decNote?' — '+esc(r.decNote):'')+'</div></div>';
+    if (r.obj) h+='<div class="sec-t" style="color:var(--red)">ملاحظات / اعتراض الموظف</div><div class="banner" style="margin-top:0">'+esc(r.obj)+'</div>';
+    m.q('.md-b').innerHTML=h;
+    if (!isHR()) return;
+    var f=document.createElement('div'); f.className='md-f no-print'; var btns='';
+    if (r.st==='عند المقيّم') btns+='<button class="btn primary" id="ed-fill">تعبئة التقييم</button>'+(r.ev?'<button class="btn" id="ed-rem">🔔 تذكير المقيّم</button>':'')+'<button class="btn" id="ed-re">↪ تحويل لمقيّم آخر</button><button class="btn danger" id="ed-cancel">إلغاء التقييم</button>';
+    if (r.st==='بانتظار قرار الإدارة' || r.st==='مكتمل') btns+='<button class="btn primary" id="ed-dec">'+(r.dec?'تعديل قرار الإدارة':'✅ تسجيل قرار الإدارة')+'</button>';
+    if (r.dec && r.dec!=='مرفوض' && (r.rec==='عدم الاستمرار'||r.rec==='عدم التجديد')) btns+='<button class="btn danger" id="ed-term">⛔ إنهاء الخدمة</button>';
+    if (r.obj && r.obj.indexOf('[تمت المعالجة]')<0) btns+='<button class="btn" id="ed-objok">✔ تمت معالجة الاعتراض</button>';
+    if (r.st!=='عند المقيّم') btns+='<button class="btn" id="ed-print">🖨️ طباعة</button>';
+    f.innerHTML=btns; m.q('.md').appendChild(f);
+    var q=function(s){ return m.q(s); };
+    if (q('#ed-fill')) q('#ed-fill').onclick=function(){ m.close(); evFormModal(no); };
+    if (q('#ed-rem')) q('#ed-rem').onclick=function(){ var b=this; busy(b,true); call('evalRemind',{no:no}).then(function(){ busy(b,false); toast('✅ أُرسل التذكير إلى '+r.evName); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+    if (q('#ed-re')) q('#ed-re').onclick=function(){ m.close(); ensureEmps().then(function(){ var mm=modal('تحويل التقييم','<div class="field"><label>المقيّم الجديد (اتركه فارغاً لإسناده إلى الموارد البشرية)</label>'+empSelect('rs-id')+'<div class="note" id="rs-nm"></div></div>','<button class="btn primary" id="rs-ok">تحويل</button>','sm'); wireEmpName(mm,'rs-id','rs-nm');
+      mm.q('#rs-ok').onclick=function(){ var b=this; busy(b,true); call('evalReassign',{no:no, ev:digits(mm.q('#rs-id').value).trim()}).then(function(){ mm.close(); toast('✅ حُوّل التقييم'); go('evals'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); }; }); };
+    if (q('#ed-cancel')) q('#ed-cancel').onclick=function(){ if (!confirm('إلغاء هذا التقييم؟')) return; call('evalCancel',{no:no}).then(function(){ m.close(); toast('أُلغي التقييم'); go('evals'); }).catch(function(e){ toast(e.message,true); }); };
+    if (q('#ed-dec')) q('#ed-dec').onclick=function(){ m.close(); evDecideModal(r); };
+    if (q('#ed-term')) q('#ed-term').onclick=function(){ m.close(); termModal(r.id, r.name, r.type==='سنوي'?'انتهاء العقد محدد المدة وعدم تجديده':'عدم اجتياز فترة التجربة'); };
+    if (q('#ed-objok')) q('#ed-objok').onclick=function(){ var n=prompt('ملاحظة المعالجة (اختياري):')||''; call('evalObjDone',{no:no,note:n}).then(function(){ m.close(); toast('✅ سُجلت المعالجة'); go('evals'); }).catch(function(e){ toast(e.message,true); }); };
+    if (q('#ed-print')) q('#ed-print').onclick=function(){ window.print(); };
+  }).catch(function(e){ m.q('.md-b').innerHTML='<div class="err">'+esc(e.message)+'</div>'; });
+}
+function evDecideModal(r){
+  var ann=r.type==='سنوي';
+  var m=modal('قرار الإدارة — '+r.name,
+    '<p class="note" style="margin-top:0">سجّل قرار المدير العام (موافقة شفهية أو بالبريد الإلكتروني). توصية المقيّم: <b>'+esc(r.rec)+'</b>'+(r.rAmt?' · زيادة مقترحة '+money(r.rAmt)+' ريال ('+r.rPct+'%)':'')+'</p>'+
+    '<div class="field"><label>القرار <span class="req">*</span></label><div class="seg" id="dd-d"><button data-d="معتمد" class="on">اعتماد التوصية</button><button data-d="معتمد مع تعديل">اعتماد مع تعديل</button><button data-d="مرفوض">رفض التوصية</button></div></div>'+
+    '<div class="field"><label>مصدر الموافقة <span class="req">*</span></label><select class="inp" id="dd-s"><option>موافقة شفهية من المدير العام</option><option>بالبريد الإلكتروني من المدير العام</option><option>بتوقيع ورقي</option><option>قرار الموارد البشرية</option></select></div>'+
+    (ann?'<div class="fgrid"><div class="field"><label>الزيادة المعتمدة (ريال)</label><input class="inp" id="dd-a" inputmode="decimal" value="'+(r.rAmt||'')+'"></div><div class="field"><label>تطبيق الزيادة على بيانات الرواتب</label><select class="inp" id="dd-ap"><option value="">لا — للتسجيل فقط</option><option>الأساسي</option><option>السكن</option><option>بدلات أخرى</option></select></div></div>':'')+
+    '<div class="field"><label>ملاحظات</label><input class="inp" id="dd-n" placeholder="مثال: وافق المدير العام في اجتماع 05-12"></div><p class="note">بعد التسجيل يصل إشعار للموظف بأن تقييمه صدر، ويمكنه الاطلاع عليه من «ملفي».</p>',
+    '<button class="btn primary" id="dd-ok">حفظ القرار</button><button class="btn" id="dd-x">إلغاء</button>','sm');
+  var dec='معتمد';
+  m.q('#dd-d').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ dec=b.dataset.d; m.q('#dd-d').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); if (m.q('#dd-a') && dec==='مرفوض') m.q('#dd-a').value=''; }; });
+  m.q('#dd-x').onclick=m.close;
+  m.q('#dd-ok').onclick=function(){ var b=this; busy(b,true);
+    call('evalDecide',{no:r.no, dec:dec, src:m.q('#dd-s').value, amt:m.q('#dd-a')?digits(m.q('#dd-a').value):'', applyTo:m.q('#dd-ap')?m.q('#dd-ap').value:'', note:m.q('#dd-n').value})
+      .then(function(x){ m.close(); toast('✅ سُجل القرار'+(x.applied?' وأُضيفت الزيادة إلى بيانات الرواتب':'')); go('evals'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+}
+function evNewModal(){
+  ensureEmps().then(function(){
+    var m=modal('تقييم يدوي','<div class="field"><label>الموظف</label>'+empSelect('en-id')+'<div class="note" id="en-nm"></div></div><div class="field"><label>نوع التقييم</label><select class="inp" id="en-t"><option>سنوي</option><option>فترة التجربة</option></select></div><div class="field"><label>تاريخ الاستحقاق (اختياري)</label><input type="date" class="inp" id="en-d"></div><p class="note">يُرسل إلى المدير المباشر، أو إلى الموارد البشرية إذا لم يكن للموظف مدير.</p>','<button class="btn primary" id="en-ok">إنشاء وإرسال</button>','sm');
+    wireEmpName(m,'en-id','en-nm');
+    m.q('#en-ok').onclick=function(){ var b=this; busy(b,true); call('evalCreate',{id:digits(m.q('#en-id').value).trim(), type:m.q('#en-t').value, due:m.q('#en-d').value}).then(function(x){ m.close(); toast('✅ أُرسل التقييم إلى '+x.ev.name); go('evals'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+  });
+}
+function myEvalsCard(list){
+  if (!list||!list.length) return '';
+  return '<div class="card mt"><h3>⭐ تقييمات أدائي</h3><div class="list">'+list.map(function(r,i){
+    return '<div class="item"><div class="av">⭐</div><div class="main"><b>تقييم '+esc(r.type)+' — '+(r.pct===''?'':r.pct+'% ('+esc(r.grade)+')')+'</b><span>'+esc(r.at)+' · المقيّم: '+esc(r.evName)+(r.obj?' · قدّمت ملاحظاتك':'')+'</span></div><button class="btn sm" data-mye="'+i+'">عرض</button></div>';
+  }).join('')+'</div></div>';
+}
+function bindMyEvals(el, list){
+  el.querySelectorAll('[data-mye]').forEach(function(b){ b.onclick=function(){ var r=list[+b.dataset.mye];
+    var m=modal('تقييم '+r.type, evReport(r)+(r.dec?'<div class="sec-t">القرار</div><p>'+esc(r.dec==='مرفوض'?'لم تُعتمد التوصية':'اعتُمدت التوصية')+(r.decAmt?' — زيادة '+money(r.decAmt)+' ريال':'')+'</p>':'')+
+      (r.obj?'<div class="sec-t">ملاحظاتك</div><div class="banner" style="margin-top:0">'+esc(r.obj)+'</div>':'<div class="sec-t">ملاحظات أو اعتراض</div><p class="note" style="margin-top:0">إذا كانت لديك ملاحظات على هذا التقييم أو ترى أنه غير منصف، اكتبها هنا وستصل إلى الموارد البشرية مباشرة.</p><textarea class="inp" id="mo-t"></textarea>'),
+      r.obj?'':'<button class="btn primary" id="mo-ok">إرسال إلى الموارد البشرية</button>','lg');
+    if (m.q('#mo-ok')) m.q('#mo-ok').onclick=function(){ var bb=this; busy(bb,true); call('evalObject',{no:r.no,text:m.q('#mo-t').value}).then(function(){ m.close(); toast('✅ أُرسلت ملاحظاتك إلى الموارد البشرية'); go('me'); }).catch(function(e){ busy(bb,false); toast(e.message,true); }); };
+  }; });
+}
+
 function termModal(id, name, reason, end){
   var R=['انتهاء العقد محدد المدة وعدم تجديده','استقالة','اتفاق الطرفين على إنهاء العقد','إنهاء من صاحب العمل','فصل وفق المادة 80','ترك العمل وفق المادة 81','بلوغ سن التقاعد / العجز / الوفاة','نقل خدمات','أخرى'];
   if (reason && R.indexOf(reason)<0) R.unshift(reason);
