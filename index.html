@@ -476,7 +476,7 @@ var VIEWS = {
   lt:    { t:'الإجازات والتذاكر', staff:true, fn: vLT },
   nq:    { t:'التوطين ونطاقات', staff:true, fn: vNQ },
   att:   { t:'الحضور والانصراف', staff:true, fn: vAttAdmin },
-  pay:   { t:'الرواتب', hr:true, fn: vPay },
+  pay:   { t:'الرواتب', staff:true, fn: vPay },
   eos:   { t:'نهاية الخدمة', hr:true, fn: vEos },
   act:   { t:'سجل النشاط', hr:true, fn: vAct },
   set:   { t:'الإعدادات', hr:true, fn: vSettings },
@@ -485,7 +485,10 @@ var VIEWS = {
   team:  { t:'فريقي', mgr:true, fn: vTeam },
   leave: { t:'طلب إجازة', self:true, fn: vLeave },
   myreq: { t:'طلباتي', self:true, fn: vMyReq },
-  evals: { t:'تقييم الأداء', ev:true, fn: vEvals }
+  evals: { t:'تقييم الأداء', ev:true, fn: vEvals },
+  loans: { t:'السلف', staff:true, fn: vLoans },
+  assets: { t:'العهد', staff:true, fn: vAssets },
+  costs: { t:'تكاليف الموظفين', staff:true, fn: vCosts }
 };
 function allowedViews(){
   return Object.keys(VIEWS).filter(function(k){
@@ -515,10 +518,13 @@ var ICONS={
   team:'<circle cx="12" cy="7" r="3"/><circle cx="5" cy="17" r="2.5"/><circle cx="19" cy="17" r="2.5"/><path d="M12 10v3M12 13l-5 2.5M12 13l5 2.5"/>',
   leave:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/>',
   myreq:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+  loans:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
+  assets:'<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+  costs:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   evals:'<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>'
 };
 function ico(k){ return '<svg viewBox="0 0 24 24">'+(ICONS[k]||'')+'</svg>'; }
-var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','docs']],['العمليات اليومية',['reqs','att','lt']],['المالية',['pay','eos']],['الإدارة',['nq','act','set']],['الأداء',['evals']],['حسابي',['me','myatt','team','leave','myreq']]];
+var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','docs','assets']],['العمليات اليومية',['reqs','att','lt']],['المالية',['pay','loans','costs','eos']],['الإدارة',['nq','act','set']],['الأداء',['evals']],['حسابي',['me','myatt','team','leave','myreq']]];
 var NAV_SHORT={dash:'الرئيسية',emps:'الموظفين',reqs:'الطلبات',att:'الحضور',me:'ملفي',myatt:'حضوري',leave:'إجازة',myreq:'طلباتي',team:'فريقي',pay:'الرواتب'};
 function toggleSide(open){ $('side').classList.toggle('open',open); $('scrim').classList.toggle('open',open); }
 function startApp(){
@@ -639,16 +645,22 @@ function vDocs(el){
     draw();
   });
 }
+function rnCostFields(d){
+  var t=d.type||'', cats=/إقامة/.test(t)?['تجديد الإقامة (الجوازات)','المقابل المالي (رخصة العمل)']:/تأمين طبي/.test(t)?['التأمين الطبي']:/عقد/.test(t)?[]:/جواز/.test(t)?[]:null;
+  if (!cats||!cats.length) return '';
+  return '<div class="sec-t">تكلفة التجديد (اختياري)</div><div class="fgrid">'+cats.map(function(c){ return '<div class="field"><label>'+esc(c)+' (ريال)</label><input class="inp" data-rc="'+esc(c)+'" inputmode="decimal"></div>'; }).join('')+'</div><p class="note">تُسجَّل في «💸 تكاليف الموظفين» وتدخل في تقرير تكلفة الموظف.</p>';
+}
 function renewDoc(d){
   var m=modal('تجديد: '+d.type,
     '<p style="margin-top:0"><b>'+esc(d.label)+'</b><br><span class="note">التاريخ الحالي: '+esc(d.date||'—')+'</span></p>'+
-    '<div class="field"><label>تاريخ الانتهاء الجديد</label><input type="date" class="inp" id="rn-d"></div><p class="note">سيُكتب التاريخ في الجدول الأصلي مباشرة، وتُحدَّث الحالة والتنبيهات تلقائياً.</p>',
+    '<div class="field"><label>تاريخ الانتهاء الجديد</label><input type="date" class="inp" id="rn-d"></div><p class="note">سيُكتب التاريخ في الجدول الأصلي مباشرة، وتُحدَّث الحالة والتنبيهات تلقائياً.</p>'+rnCostFields(d),
     '<button class="btn primary" id="rn-ok">حفظ التجديد</button><button class="btn" id="rn-c">إلغاء</button>','sm');
   m.q('#rn-c').onclick=m.close;
   m.q('#rn-ok').onclick=function(){
     var v=m.q('#rn-d').value; if (!v) return toast('اختر التاريخ',true);
     var b=this; busy(b,true);
-    call('renew',{d:d.d,id:d.id,row:d.row,date:v}).then(function(){ m.close(); toast('✅ تم التجديد'); go(S.view); }).catch(function(e){ busy(b,false); toast(e.message,true); });
+    var costs=[]; m.el.querySelectorAll('[data-rc]').forEach(function(x){ var a=digits(x.value).trim(); if (a) costs.push({cat:x.dataset.rc, amount:a}); });
+    call('renew',{d:d.d,id:d.id,row:d.row,date:v,costs:costs}).then(function(r){ m.close(); toast('✅ تم التجديد'+(r&&r.costs?' وسُجلت التكلفة':'')); go(S.view); }).catch(function(e){ busy(b,false); toast(e.message,true); });
   };
 }
 
@@ -706,6 +718,11 @@ function openEmp(id){
     var mh=m.q('#mg-hint'); if (mh) mh.onclick=function(){ setMgr(mh.dataset.id); };
     var mc=m.q('#mg-clear'); if (mc) mc.onclick=function(){ if (confirm('إزالة المدير المباشر؟')) setMgr(''); };
     var tm=m.q('#emp-term'); if (tm) tm.onclick=function(){ m.close(); termModal(id, p.emp.name); };
+    if (isStaff()) call('empFinance',{id:id}).then(function(f){ var box=document.createElement('div'); box.innerHTML=empFinanceHtml(f,id); var anchor=m.q('#emp-fin'); if (anchor) anchor.appendChild(box); else m.q('.md-b').appendChild(box);
+      var fa=m.q('#fa-add'); if (fa) fa.onclick=function(){ m.close(); assetAddModal(id, p.emp.name); };
+      var fc=m.q('#fc-add'); if (fc) fc.onclick=function(){ m.close(); costAddModal(id, p.emp.name, function(){ openEmp(id); }); };
+      m.el.querySelectorAll('[data-far]').forEach(function(b){ b.onclick=function(){ var a=f.assets.filter(function(x){return x.no===b.dataset.far;})[0]; m.close(); assetReturnModal(a, function(){ openEmp(id); }); }; });
+    }).catch(function(){});
     var te=m.q('#emp-eos'); if (te) te.onclick=function(){ m.close(); S._eosId=id; go('eos'); };
   }).catch(function(e){ m.q('.md-b').innerHTML='<div class="err">'+esc(e.message)+'</div>'; });
 }
@@ -731,6 +748,7 @@ function profileHtml(p, self){
       (isHR()?'<div class="row mt-s">'+empSelect('mg-sel')+(p.mgrHint&&p.mgrHint.id?'<button class="btn sm" id="mg-hint" data-id="'+esc(p.mgrHint.id)+'">اعتماد المقترح: '+esc(p.mgrHint.name)+'</button>':'')+'<button class="btn sm primary" id="mg-save" data-id="'+esc(e.id)+'">حفظ</button>'+(p.manager?'<button class="btn sm danger" id="mg-clear" data-id="'+esc(e.id)+'">إزالة</button>':'')+'</div><p class="note" style="margin-bottom:0">سيطّلع المدير على طلبات هذا الموظف وإجازاته وحضوره من تبويب «فريقي»، ويوافق على الطلبات قبل HR.</p>':'')+'</div>';
   }
   h+='<div class="sec-t">المستندات</div>'+docsTableMini(p.docs, !self && isHR());
+  if (!self && isStaff()) h+='<div id="emp-fin"></div>';
   if (!self && isHR()) h+='<div class="sec-t">إنهاء الخدمة</div><div class="card row between" style="padding:12px 16px"><span class="note" style="margin:0">ينقل الموظف إلى ورقة المستبعدين، ويسجّل تاريخ الخروج وسببه، ويوقف رمز دخوله.</span><span class="row"><button class="btn sm" id="emp-eos" data-id="'+esc(e.id)+'">🧾 حساب المخالصة</button><button class="btn sm danger" id="emp-term" data-id="'+esc(e.id)+'">⛔ إنهاء الخدمة</button></span></div>';
   var seen={}; function dedupe(list){ return (list||[]).filter(function(kv){ var k=norm(kv[0]).replace(/^(رقمالاقامه|رقمالهويه)$/,'id'); if (seen[k]) return false; seen[k]=1; return true; }); }
   var basic=dedupe(p.basic), resident=dedupe(p.resident), contract=dedupe(p.contract);
@@ -789,7 +807,9 @@ function addEmployeeForm(){
           '<div class="field"><label for="np-sup">الدعم الحكومي (اختياري)</label><input class="inp" id="np-sup" list="dl-np-sup" placeholder="مثال: دعم التوظيف - هدف"><datalist id="dl-np-sup"><option value="دعم التوظيف - هدف"><option value="دعم التدريب على رأس العمل"><option value="دعم الأجور"></datalist></div>'+
           nf('np-supamt','قيمة الدعم الشهري (ريال)')+nf('np-supfrom','أول شهر يُصرف فيه الدعم','type="date"')+nf('np-supto','آخر شهر للدعم','type="date"'):'')+
         '</div>';
+      h+='<div class="sec-t">📦 العهد المسلّمة (اختياري)</div><div id="na-rows">'+assetRowHtml()+'</div><button type="button" class="btn sm" id="na-more">+ عهدة أخرى</button>';
       m.q('.md-b').innerHTML=h;
+      m.q('#na-more').onclick=function(){ m.q('#na-rows').insertAdjacentHTML('beforeend',assetRowHtml()); };
       m.q('#ne-g').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ g=b.dataset.g; render(); }; });
       var tot=function(){ var s=['basic','housing','transport','other'].reduce(function(a,k){ return a+(+digits(m.q('#np-'+k).value).replace(/[^\d.]/g,'')||0); },0); m.q('#np-tot').textContent='إجمالي الراتب: '+money(s)+' ريال'; };
       ['basic','housing','transport','other'].forEach(function(k){ m.q('#np-'+k).addEventListener('input',tot); });
@@ -808,7 +828,7 @@ function addEmployeeForm(){
       var pay={basic:q('np-basic'),housing:q('np-housing'),transport:q('np-transport'),other:q('np-other'),iban:q('np-iban').replace(/\s+/g,'').toUpperCase(),en:(m.q('#np-en').value||'').trim(),
         gosi:g==='سعودي'?q('np-gosi'):'غير خاضع', netDeal:q('np-net')==='نعم', sup:(m.q('#np-sup')||{value:''}).value.trim(), supAmt:q('np-supamt'), supFrom:q('np-supfrom'), supTo:q('np-supto')};
       var b=this; busy(b,true);
-      call('addEmployee',{group:g, values:vals, pay:pay}).then(function(rep){
+      call('addEmployee',{group:g, values:vals, pay:pay, assets:readAssetRows(m.q('#na-rows'))}).then(function(rep){
         m.close();
         var cd=rep.filter(function(r){return r.code;})[0];
         modal('✅ تم إضافة الموظف', (cd?'<div class="result" style="margin-top:0"><div class="note">الرقم الوظيفي</div><div class="big" dir="ltr">'+esc(cd.code)+'</div><div class="note mt-s">رمز الدخول</div><div class="big" dir="ltr" style="letter-spacing:3px">'+esc(cd.pin)+'</div><p class="note" style="margin-bottom:0">سلّم الرمز للموظف أو أرسله إليه من ملفه.</p></div>':'')+'<p>سُجّل في الأوراق التالية:</p>'+table(['الورقة','النتيجة'], rep.filter(function(r){return !r.code;}).map(function(r){ return [r.sheet, r.row?('صف '+r.row+' — '+(typeof r.cols==='number'?r.cols+' عمود':r.cols)):r.skipped]; })), '', 'sm');
@@ -1125,8 +1145,12 @@ function vMe(el){
   return call('me').then(function(p){
     if (!p) { el.innerHTML='<div class="empty">هذا الحساب غير مرتبط بملف موظف.</div>'; return; }
     S.cache.me=p;
-    el.innerHTML='<div class="row between"><div><h2 class="pg">أهلاً، '+esc(String(p.emp.name).split(' ')[0])+' 👋</h2><p class="pg-sub">ملفك لدى الموارد البشرية</p></div><button class="btn primary" data-go="leave">+ طلب إجازة</button></div><div class="card">'+profileHtml(p,true)+'</div>'+myEvalsCard(p.evals);
+    el.innerHTML='<div class="row between"><div><h2 class="pg">أهلاً، '+esc(String(p.emp.name).split(' ')[0])+' 👋</h2><p class="pg-sub">ملفك لدى الموارد البشرية</p></div><button class="btn primary" data-go="leave">+ طلب إجازة</button></div><div class="card">'+profileHtml(p,true)+'</div>'+myEvalsCard(p.evals)+'<div id="me-fin"></div>';
     bindCommon(el); bindMyEvals(el, p.evals||[]);
+    call('myFinance').then(function(f){ var b=$('me-fin'); if (!b) return;
+      b.innerHTML='<div class="card mt"><div class="row between"><h3 style="margin:0">💳 سلفي</h3><button class="btn sm primary" id="me-loan">+ طلب سلفة</button></div>'+(f.loans.length?table(['الرقم','المبلغ','القسط الشهري','المتبقي','الحالة'], f.loans.map(function(l){ return [l.no, money(l.amt), money(l.inst), money(l.rem), l.st]; })):'<p class="note">لا توجد سلف.</p>')+'</div>'+
+        (f.assets.length?'<div class="card mt"><h3>📦 عهدي</h3>'+table(['النوع','الوصف','الرقم التسلسلي','تاريخ التسليم','الحالة'], f.assets.map(function(a){ return [a.type, a.desc, a.serial, a.given, a.st]; }))+'</div>':'');
+      $('me-loan').onclick=loanRequestModal; }).catch(function(){});
   });
 }
 
@@ -1388,7 +1412,7 @@ function dlXlsx(name, aoa, sheet, textCols){
 }
 function money(n){ return (Math.round((Number(n)||0)*100)/100).toLocaleString('en-US',{maximumFractionDigits:2}); }
 function vPay(el){
-  el.innerHTML='<h2 class="pg">الرواتب</h2><p class="pg-sub">المسير الشهري وملف البنك والدعم الحكومي — متاح لـ HR فقط</p>'+
+  el.innerHTML='<h2 class="pg">الرواتب</h2><p class="pg-sub">المسير الشهري وملف البنك والدعم الحكومي'+(isHR()?'':' — عرض فقط')+'</p>'+
     '<div class="seg" id="py-t"><button class="on" data-t="run">المسير الشهري</button><button data-t="data">بيانات الرواتب</button><button data-t="sup">الدعم الحكومي</button><button data-t="arch">المسيرات السابقة</button></div><div class="mt" id="py-out"></div>';
   var tabs={run:payRunView, data:payDataView, sup:paySupView, arch:payArchView};
   $('py-t').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ $('py-t').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); $('py-out').innerHTML=spin(); tabs[b.dataset.t]($('py-out')); }; });
@@ -1418,7 +1442,7 @@ function payRunView(el, month){
     S._payMonth=d.month; S._pay=d;
     var LK=d.lock&&d.lock.locked;
     var h='<div class="row"><input type="month" class="inp" id="pr-m" value="'+esc(d.month)+'" style="width:auto">'+(LK?'<span class="b b-blue">🔒 معتمد ومقفل</span>':d.saved?'<span class="b b-green">محفوظ</span> <span class="note">'+esc(d.savedAt||'')+'</span>':'<span class="b b-amber">مسودة — لم تُحفظ بعد</span>')+'<span class="grow"></span>'+
-      (LK?'<button class="btn sm" id="pr-unlock">🔓 فك القفل</button>':'<button class="btn sm primary" id="pr-save">💾 حفظ المسير</button><button class="btn sm ok" id="pr-approve">✅ اعتماد وقفل الشهر</button>')+'<button class="btn sm" id="pr-bank">⬇️ ملف البنك</button><button class="btn sm" id="pr-xl">⬇️ المسير Excel</button></div>';
+      (!isHR()?'':LK?'<button class="btn sm" id="pr-unlock">🔓 فك القفل</button>':'<button class="btn sm primary" id="pr-save">💾 حفظ المسير</button><button class="btn sm ok" id="pr-approve">✅ اعتماد وقفل الشهر</button>')+'<button class="btn sm" id="pr-bank">⬇️ ملف البنك</button><button class="btn sm" id="pr-xl">⬇️ المسير Excel</button></div>';
     if (LK) h+='<div class="banner mt">🔒 اعتمد <b>'+esc(d.lock.by)+'</b> مسير وحضور شهر '+esc(d.month)+' بتاريخ '+esc(d.lock.at)+'. لا يمكن تعديل المسير ولا حضور هذا الشهر إلا بعد فك القفل.</div>';
     else if (d.lock&&d.lock.unBy) h+='<div class="banner mt">🔓 فُك القفل بواسطة '+esc(d.lock.unBy)+' بتاريخ '+esc(d.lock.unAt)+' — السبب: '+esc(d.lock.unWhy)+'. أعد الاعتماد بعد إنهاء التعديل.</div>';
     h+='<div class="grid g-kpi mt" id="pr-kpi"></div>';
@@ -1428,10 +1452,10 @@ function payRunView(el, month){
     el.innerHTML=h;
     var body=$('pr-body');
     body.innerHTML=d.rows.map(function(r,i){
-      var inp=function(k){ return '<td><input data-i="'+i+'" data-k="'+k+'" value="'+esc(r[k]===0&&k!=='days'?'':r[k])+'" inputmode="decimal"'+(LK?' disabled':'')+'></td>'; };
+      var inp=function(k){ return '<td><input data-i="'+i+'" data-k="'+k+'" value="'+esc(r[k]===0&&k!=='days'?'':r[k])+'" inputmode="decimal"'+(LK||!isHR()?' disabled':'')+'></td>'; };
       return '<tr data-row="'+i+'"><td><b>'+esc(r.name)+'</b><div class="note" dir="ltr">'+esc(r.id)+(r.group==='سعودي'?' · تأمينات '+esc(r.netDeal?'(الشركة تتحمل)':r.gosiType):'')+'</div></td><td>'+esc(r.dept)+'</td><td class="money">'+money(r.basic)+'</td><td class="money">'+money(r.housing)+'</td><td class="money">'+money(r.transport)+'</td><td class="money">'+money(r.other)+'</td><td class="money"><b>'+money(r.total)+'</b></td>'+
         inp('days')+inp('absent')+inp('late')+'<td class="money" data-c="due"></td><td class="money" data-c="absentVal"></td><td class="money" data-c="lateVal"></td><td class="money" data-c="gosi"></td>'+inp('loan')+inp('otherDed')+inp('overtime')+inp('ticket')+inp('eosPay')+
-        '<td class="money" data-c="ded"></td><td class="money" data-c="net" style="font-weight:700"></td><td>'+(r.iban?(r.ibanOk===false?'<span class="b b-red">آيبان غير صحيح</span>':esc(r.bank||'—')):'<span class="b b-amber">بدون آيبان</span>')+'</td><td class="money">'+(r.supAmt?money(r.supAmt):'—')+'</td><td><input class="note" data-i="'+i+'" data-k="note" value="'+esc(r.note||'')+'"'+(LK?' disabled':'')+'></td></tr>';
+        '<td class="money" data-c="ded"></td><td class="money" data-c="net" style="font-weight:700"></td><td>'+(r.iban?(r.ibanOk===false?'<span class="b b-red">آيبان غير صحيح</span>':esc(r.bank||'—')):'<span class="b b-amber">بدون آيبان</span>')+'</td><td class="money">'+(r.supAmt?money(r.supAmt):'—')+'</td><td><input class="note" data-i="'+i+'" data-k="note" value="'+esc(r.note||'')+'"'+(LK||!isHR()?' disabled':'')+'></td></tr>';
     }).join('');
     function refresh(){
       var T={due:0,ded:0,net:0,gosi:0,gosiCo:0,sup:0,total:0};
@@ -1478,7 +1502,7 @@ function payDataView(el){
       var q=norm($('pd-q').value), L=list.filter(function(x){ return !q||norm(x.name+' '+x.id+' '+x.dept).indexOf(q)>=0; });
       $('pd-tbl').innerHTML='<div class="tbl-wrap" style="max-height:620px"><table><thead><tr><th>الموظف</th><th>القسم</th><th>الأساسي</th><th>السكن</th><th>النقل</th><th>أخرى</th><th>الإجمالي</th><th>الآيبان</th><th>البنك</th><th>تأمينات</th><th>دعم حكومي</th></tr></thead><tbody>'+
         L.map(function(x){ var i=list.indexOf(x); return '<tr class="clk" data-pe="'+i+'"><td><b>'+esc(x.name)+'</b><div class="note" dir="ltr">'+esc(x.id)+'</div></td><td>'+esc(x.dept)+'</td><td class="money">'+money(x.basic)+'</td><td class="money">'+money(x.housing)+'</td><td class="money">'+money(x.transport)+'</td><td class="money">'+money(x.other)+'</td><td class="money"><b>'+(x.total?money(x.total):'<span class="warn">—</span>')+'</b></td><td dir="ltr">'+(x.iban?esc(x.iban.slice(0,6)+'…'+x.iban.slice(-4))+(x.ibanOk===false?' <span class="b b-red">غير صحيح</span>':''):'<span class="warn">—</span>')+'</td><td>'+esc(x.bankName||x.bank||'')+'</td><td>'+esc(x.gosi)+(x.netDeal?' · <span class="b b-blue">صافي</span>':'')+'</td><td>'+(x.sup?esc(x.sup)+' · '+money(x.supAmt):'—')+'</td></tr>'; }).join('')+'</tbody></table></div>';
-      $('pd-tbl').querySelectorAll('[data-pe]').forEach(function(tr){ tr.onclick=function(){ payForm(list[+tr.dataset.pe], function(){ el.innerHTML=spin(); payDataView(el); }); }; });
+      if (isHR()) $('pd-tbl').querySelectorAll('[data-pe]').forEach(function(tr){ tr.onclick=function(){ payForm(list[+tr.dataset.pe], function(){ el.innerHTML=spin(); payDataView(el); }); }; });
     }
     $('pd-q').addEventListener('input',draw); draw();
   });
@@ -1492,6 +1516,7 @@ function payForm(x, done){
     '<div class="field"><label>اتفاق راتب صافي؟</label><select class="inp" id="pf-net"><option value="لا">لا — تُخصم التأمينات من الموظف</option><option value="نعم"'+(x.netDeal?' selected':'')+'>نعم — الشركة تتحمل التأمينات</option></select></div></div>'+
     '<div class="sec-t">الدعم الحكومي (دعم التوظيف / هدف ...)</div><div class="fgrid">'+f('pf-sup','اسم البرنامج',x.sup,'list="pf-supl" placeholder="مثال: دعم التوظيف - هدف"')+'<datalist id="pf-supl"><option value="دعم التوظيف - هدف"><option value="تمهير"><option value="دعم التدريب على رأس العمل"><option value="دعم الأجور"></datalist>'+
     f('pf-supamt','قيمة الدعم الشهري (ريال)',x.supAmt||'','inputmode="decimal"')+f('pf-supfrom','أول شهر يُصرف فيه الدعم',x.supFrom,'type="date"')+f('pf-supto','آخر شهر للدعم',x.supTo,'type="date"')+'</div><p class="note">يُصرف هذا الدعم للشركة، ولا يؤثر في صافي راتب الموظف، ويظهر في المسير مبلغاً متوقعاً للشركة.</p>'+
+    '<div class="sec-t">السكن</div><div class="fgrid"><div class="field"><label>نوع السكن</label><select class="inp" id="pf-htype"><option'+(x.hType!=='سكن الشركة'?' selected':'')+'>بدل نقدي</option><option'+(x.hType==='سكن الشركة'?' selected':'')+'>سكن الشركة</option></select></div>'+f('pf-hname','سكن الشركة',x.hName,'list="pf-hl" placeholder="اسم السكن"')+'<datalist id="pf-hl">'+(S._housing||[]).map(function(h){return '<option value="'+esc(h.name)+'">';}).join('')+'</datalist></div><p class="note">تُوزَّع تكلفة إيجار سكن الشركة على ساكنيه في تقرير التكاليف. أضف السكنات من «تكاليف الموظفين ← السكن».</p>'+
     f('pf-note','ملاحظات',x.note),
     '<button class="btn primary" id="pf-ok">حفظ</button><button class="btn" id="pf-c">إلغاء</button>','sm');
   function upd(){ var t=['basic','housing','transport','other'].reduce(function(a,k){return a+(+digits(m.q('#pf-'+k).value)||0);},0); m.q('#pf-tot').textContent='الإجمالي: '+money(t)+' ريال';
@@ -1500,7 +1525,7 @@ function payForm(x, done){
   m.el.addEventListener('input',upd); upd();
   m.q('#pf-c').onclick=m.close;
   m.q('#pf-ok').onclick=function(){ var b=this; busy(b,true); var g=function(k){return m.q('#pf-'+k).value;};
-    call('savePay',{id:x.id,basic:digits(g('basic')),housing:digits(g('housing')),transport:digits(g('transport')),other:digits(g('other')),iban:g('iban'),en:g('en'),dept:g('dept'),gosi:g('gosi'),netDeal:g('net'),sup:g('sup'),supAmt:digits(g('supamt')),supFrom:g('supfrom'),supTo:g('supto'),note:g('note')})
+    call('savePay',{id:x.id,basic:digits(g('basic')),housing:digits(g('housing')),transport:digits(g('transport')),other:digits(g('other')),iban:g('iban'),en:g('en'),dept:g('dept'),gosi:g('gosi'),netDeal:g('net'),sup:g('sup'),supAmt:digits(g('supamt')),supFrom:g('supfrom'),supTo:g('supto'),note:g('note'),hType:g('htype'),hName:g('hname')})
       .then(function(){ m.close(); toast('✅ تم الحفظ'); done&&done(); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
 }
 function paySupView(el){
@@ -1687,6 +1712,156 @@ function bindMyEvals(el, list){
   }; });
 }
 
+/* ---------- السلف ---------- */
+var LOAN_CLS={'بانتظار الموافقة':'b-amber','نشطة':'b-blue','مسددة':'b-green','مرفوضة':'b-gray'};
+function lb(st){ return '<span class="b '+(LOAN_CLS[st]||'b-gray')+'">'+esc(st)+'</span>'; }
+function vLoans(el){
+  return call('loanList').then(function(d){
+    var T=d.totals;
+    var h='<div class="row between"><div><h2 class="pg">السلف</h2><p class="pg-sub">الأقساط تُخصم تلقائياً في المسير الشهري، وتُسجَّل كمدفوعة عند اعتماد الشهر</p></div>'+(isHR()?'<button class="btn primary" id="ln-add">+ تسجيل سلفة</button>':'')+'</div>'+
+      '<div class="grid g-kpi">'+kpi('سلف نشطة',T.active,'',null)+kpi('المتبقي على الموظفين',money(T.rem),'ريال',null)+kpi('أقساط هذا الشهر',money(T.month),'ريال',null)+kpi('طلبات بانتظار الموافقة',T.pend,'',null,T.pend?'var(--orange)':'')+'</div>';
+    h+='<div class="seg mt" id="ln-f"><button class="on" data-f="">الكل</button><button data-f="بانتظار الموافقة">بانتظار الموافقة</button><button data-f="نشطة">نشطة</button><button data-f="مسددة">مسددة</button></div><div class="mt" id="ln-t"></div>';
+    el.innerHTML=h;
+    var f='';
+    function draw(){
+      var L=d.rows.filter(function(l){ return !f||l.st===f; });
+      $('ln-t').innerHTML=L.length?'<div class="tbl-wrap"><table><thead><tr><th>الرقم</th><th>الموظف</th><th>المبلغ</th><th>الأقساط</th><th>بداية الخصم</th><th>المسدد</th><th>المتبقي</th><th>الحالة</th><th>السبب</th>'+(isHR()?'<th></th>':'')+'</tr></thead><tbody>'+L.map(function(l){
+        return '<tr><td dir="ltr">'+esc(l.no)+'</td><td><b>'+esc(l.name)+'</b><div class="note">'+esc(l.at)+'</div></td><td class="money">'+money(l.amt)+'</td><td>'+l.n+' × '+money(l.inst)+'</td><td dir="ltr">'+esc(l.start)+'</td><td class="money">'+money(l.paid)+'</td><td class="money"><b>'+money(l.rem)+'</b></td><td>'+lb(l.st)+'</td><td class="note">'+esc(l.why||'')+'</td>'+
+          (isHR()?'<td>'+(l.st==='بانتظار الموافقة'?'<button class="btn sm ok" data-lok="'+esc(l.no)+'">قرار</button>':l.st==='نشطة'?'<button class="btn sm" data-lpay="'+esc(l.no)+'">سداد</button>':'')+'</td>':'')+'</tr>';
+      }).join('')+'</tbody></table></div>':'<div class="empty">لا توجد سلف</div>';
+      $('ln-t').querySelectorAll('[data-lok]').forEach(function(b){ b.onclick=function(){ loanDecideModal(d.rows.filter(function(l){return l.no===b.dataset.lok;})[0]); }; });
+      $('ln-t').querySelectorAll('[data-lpay]').forEach(function(b){ b.onclick=function(){ var l=d.rows.filter(function(x){return x.no===b.dataset.lpay;})[0];
+        var m=modal('سداد سلفة — '+l.name,'<p class="note" style="margin-top:0">المتبقي: <b>'+money(l.rem)+'</b> ريال. استخدمه للسداد النقدي أو الخصم من المخالصة.</p><div class="field"><label>المبلغ</label><input class="inp" id="lp-a" inputmode="decimal" value="'+l.rem+'"></div><div class="field"><label>ملاحظات</label><input class="inp" id="lp-n" placeholder="مثال: خُصم من مخالصة نهاية الخدمة"></div>','<button class="btn primary" id="lp-ok">تسجيل السداد</button>','sm');
+        m.q('#lp-ok').onclick=function(){ var bb=this; busy(bb,true); call('loanPay',{no:l.no,amount:digits(m.q('#lp-a').value),note:m.q('#lp-n').value}).then(function(){ m.close(); toast('✅ سُجل السداد'); go('loans'); }).catch(function(e){ busy(bb,false); toast(e.message,true); }); }; }; });
+    }
+    $('ln-f').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ f=b.dataset.f; $('ln-f').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); draw(); }; });
+    if ($('ln-add')) $('ln-add').onclick=function(){ loanModal(null); };
+    draw();
+  });
+}
+function loanFields(withEmp, l){
+  var nm=new Date(); nm.setMonth(nm.getMonth()+1); var nx=nm.getFullYear()+'-'+String(nm.getMonth()+1).padStart(2,'0');
+  return (withEmp?'<div class="field"><label>الموظف</label>'+empSelect('lm-id')+'<div class="note" id="lm-nm"></div></div>':'')+
+    '<div class="fgrid"><div class="field"><label>المبلغ (ريال)</label><input class="inp" id="lm-a" inputmode="decimal" value="'+(l?l.amt:'')+'"></div><div class="field"><label>عدد الأقساط (شهور)</label><input class="inp" id="lm-n" inputmode="numeric" value="'+(l?l.n:'1')+'"></div>'+
+    '<div class="field"><label>بداية الخصم (شهر)</label><input type="month" class="inp" id="lm-s" value="'+esc(l&&l.start?l.start:nx)+'"></div><div class="field"><label>القسط الشهري</label><div class="result" id="lm-i" style="margin:0">—</div></div></div>';
+}
+function wireLoan(m){ var u=function(){ var a=+digits(m.q('#lm-a').value)||0, n=Math.max(1,+digits(m.q('#lm-n').value)||1); m.q('#lm-i').textContent=a?money(Math.round(a/n*100)/100)+' ريال':'—'; }; m.q('#lm-a').addEventListener('input',u); m.q('#lm-n').addEventListener('input',u); u(); }
+function loanModal(){
+  ensureEmps().then(function(){
+    var m=modal('تسجيل سلفة',loanFields(true)+'<div class="field"><label>السبب</label><input class="inp" id="lm-w"></div><p class="note">تُسجَّل نشطة مباشرة، ويُخصم القسط من المسير بدءاً من الشهر المحدد.</p>','<button class="btn primary" id="lm-ok">حفظ</button>','sm');
+    wireEmpName(m,'lm-id','lm-nm'); wireLoan(m);
+    m.q('#lm-ok').onclick=function(){ var b=this; busy(b,true); call('loanSave',{id:digits(m.q('#lm-id').value).trim(),amount:digits(m.q('#lm-a').value),n:digits(m.q('#lm-n').value),start:m.q('#lm-s').value,why:m.q('#lm-w').value}).then(function(r){ m.close(); toast('✅ سُجلت السلفة '+r.no+' — القسط '+money(r.inst)); go(S.view); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+  });
+}
+function loanDecideModal(l){
+  var m=modal('طلب سلفة — '+l.name,'<p class="note" style="margin-top:0">السبب: '+esc(l.why||'—')+'</p>'+loanFields(false,l)+'<div class="field"><label>ملاحظات</label><input class="inp" id="lm-note"></div>','<button class="btn ok" id="lm-y">اعتماد</button><button class="btn danger" id="lm-no">رفض</button>','sm');
+  wireLoan(m);
+  var send=function(ok,b){ busy(b,true); call('loanDecide',{no:l.no,approve:ok,amount:digits(m.q('#lm-a').value),n:digits(m.q('#lm-n').value),start:m.q('#lm-s').value,note:m.q('#lm-note').value}).then(function(){ m.close(); toast(ok?'✅ اعتُمدت السلفة':'رُفض الطلب'); go('loans'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+  m.q('#lm-y').onclick=function(){ send(true,this); }; m.q('#lm-no').onclick=function(){ send(false,this); };
+}
+function loanRequestModal(){
+  var m=modal('طلب سلفة',loanFields(false)+'<div class="field"><label>السبب <span class="req">*</span></label><input class="inp" id="lm-w"></div><p class="note">يُرسل الطلب إلى الموارد البشرية، وبعد الاعتماد يُخصم القسط من راتبك شهرياً.</p>','<button class="btn primary" id="lm-ok">إرسال الطلب</button>','sm');
+  wireLoan(m);
+  m.q('#lm-ok').onclick=function(){ var b=this; busy(b,true); call('loanRequest',{amount:digits(m.q('#lm-a').value),n:digits(m.q('#lm-n').value),start:m.q('#lm-s').value,why:m.q('#lm-w').value}).then(function(){ m.close(); toast('✅ أُرسل طلب السلفة'); go('me'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+}
+
+/* ---------- العهد ---------- */
+var ASSET_TYPES=['لابتوب','جوال','شريحة اتصال','سيارة','مفاتيح','بطاقة دخول','أدوات ومعدات','زي العمل','أخرى'];
+function assetRowsHtml(n){ var h=''; for (var i=0;i<n;i++) h+=assetRowHtml(); return h; }
+function assetRowHtml(){ return '<div class="fgrid as-row" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));border-bottom:1px dashed var(--line);padding-bottom:8px;margin-bottom:8px"><div class="field"><label>النوع</label><select class="inp" data-a="type"><option value=""></option>'+ASSET_TYPES.map(function(x){return '<option>'+x+'</option>';}).join('')+'</select></div><div class="field"><label>الوصف / الموديل</label><input class="inp" data-a="desc"></div><div class="field"><label>الرقم التسلسلي</label><input class="inp" data-a="serial" dir="ltr"></div><div class="field"><label>القيمة</label><input class="inp" data-a="value" inputmode="decimal"></div><div class="field"><label>تاريخ التسليم</label><input type="date" class="inp" data-a="given" value="'+todayStr()+'"></div></div>'; }
+function readAssetRows(root){ var out=[]; root.querySelectorAll('.as-row').forEach(function(r){ var o={}; r.querySelectorAll('[data-a]').forEach(function(x){ o[x.dataset.a]=x.dataset.a==='value'?digits(x.value):x.value; }); if (o.type) out.push(o); }); return out; }
+function assetAddModal(id, name){
+  ensureEmps().then(function(){
+    var m=modal('تسليم عهدة'+(name?' — '+name:''),(id?'':'<div class="field"><label>الموظف</label>'+empSelect('am-id')+'<div class="note" id="am-nm"></div></div>')+'<div id="am-rows">'+assetRowHtml()+'</div><button class="btn sm" id="am-more">+ عهدة أخرى</button>','<button class="btn primary" id="am-ok">حفظ</button>','lg');
+    if (!id) wireEmpName(m,'am-id','am-nm');
+    m.q('#am-more').onclick=function(){ m.q('#am-rows').insertAdjacentHTML('beforeend',assetRowHtml()); };
+    m.q('#am-ok').onclick=function(){ var b=this; busy(b,true); call('assetSave',{id:id||digits(m.q('#am-id').value).trim(), items:readAssetRows(m.el)}).then(function(r){ m.close(); toast('✅ سُجلت '+r.nos.length+' عهدة'); if (id) openEmp(id); else go('assets'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+  });
+}
+function assetReturnModal(a, after){
+  var m=modal('استلام عهدة — '+a.type,'<p class="note" style="margin-top:0">'+esc(a.name)+' · '+esc(a.desc||'')+(a.serial?' · '+esc(a.serial):'')+'</p><div class="fgrid"><div class="field"><label>تاريخ الاستلام</label><input type="date" class="inp" id="ar-d" value="'+todayStr()+'"></div><div class="field"><label>حالة العهدة</label><select class="inp" id="ar-c"><option>سليمة</option><option>بها تلف بسيط</option><option>تالفة</option><option>مفقودة</option></select></div></div><div class="field"><label>ملاحظات</label><input class="inp" id="ar-n"></div>','<button class="btn primary" id="ar-ok">تأكيد الاستلام</button>','sm');
+  m.q('#ar-ok').onclick=function(){ var b=this; busy(b,true); call('assetReturn',{no:a.no,date:m.q('#ar-d').value,cond:m.q('#ar-c').value,note:m.q('#ar-n').value}).then(function(){ m.close(); toast('✅ استُلمت العهدة'); after&&after(); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+}
+function vAssets(el){
+  return call('assetList').then(function(d){
+    var h='<div class="row between"><div><h2 class="pg">العهد</h2><p class="pg-sub">كل ما سُلّم للموظفين من أجهزة وسيارات وأدوات — عدد مفتوح لكل موظف</p></div>'+(isHR()?'<button class="btn primary" id="as-add">+ تسليم عهدة</button>':'')+'</div>'+
+      '<div class="grid g-kpi">'+kpi('عهد لدى الموظفين',d.open,'',null)+kpi('قيمتها',money(d.value),'ريال',null)+kpi('إجمالي السجلات',d.rows.length,'',null)+'</div>'+
+      '<div class="row mt"><input class="inp grow" id="as-q" placeholder="بحث بالموظف أو النوع أو الرقم التسلسلي..." style="max-width:320px"><div class="seg" id="as-f"><button class="on" data-f="لدى الموظف">لدى الموظفين</button><button data-f="مُستلمة">مُستلمة</button><button data-f="">الكل</button></div></div><div class="mt" id="as-t"></div>';
+    el.innerHTML=h; var f='لدى الموظف';
+    function draw(){ var q=norm($('as-q').value);
+      var L=d.rows.filter(function(a){ return (!f||a.st===f) && (!q||norm([a.name,a.id,a.type,a.desc,a.serial].join(' ')).indexOf(q)>=0); });
+      $('as-t').innerHTML=L.length?'<div class="tbl-wrap"><table><thead><tr><th>الموظف</th><th>النوع</th><th>الوصف</th><th>التسلسلي</th><th>القيمة</th><th>التسليم</th><th>الحالة</th>'+(isHR()?'<th></th>':'')+'</tr></thead><tbody>'+L.map(function(a){
+        return '<tr><td><b>'+esc(a.name)+'</b><div class="note" dir="ltr">'+esc(a.id)+'</div></td><td>'+esc(a.type)+'</td><td>'+esc(a.desc)+'</td><td dir="ltr">'+esc(a.serial)+'</td><td class="money">'+(a.value?money(a.value):'—')+'</td><td>'+esc(a.given)+'</td><td>'+(a.st==='لدى الموظف'?'<span class="b b-blue">لدى الموظف</span>':'<span class="b b-green">مُستلمة '+esc(a.back)+'</span><div class="note">'+esc(a.cond)+'</div>')+'</td>'+(isHR()?'<td>'+(a.st==='لدى الموظف'?'<button class="btn sm" data-ar="'+esc(a.no)+'">استلام</button>':'')+'</td>':'')+'</tr>'; }).join('')+'</tbody></table></div>':'<div class="empty">لا توجد عهد</div>';
+      $('as-t').querySelectorAll('[data-ar]').forEach(function(b){ b.onclick=function(){ assetReturnModal(d.rows.filter(function(a){return a.no===b.dataset.ar;})[0], function(){ go('assets'); }); }; });
+    }
+    $('as-f').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ f=b.dataset.f; $('as-f').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); draw(); }; });
+    $('as-q').addEventListener('input',draw); if ($('as-add')) $('as-add').onclick=function(){ assetAddModal(); };
+    draw();
+  });
+}
+
+/* ---------- التكاليف ---------- */
+var COST_CATS=['تجديد الإقامة (الجوازات)','المقابل المالي (رخصة العمل)','التأمين الطبي','تأشيرة خروج وعودة','نقل كفالة','تأشيرة استقدام','تذاكر طيران','تغيير مهنة','فحص طبي','تدريب','أخرى'];
+function costAddModal(id, name, after){
+  ensureEmps().then(function(){
+    var m=modal('تسجيل تكلفة'+(name?' — '+name:''),(id?'':'<div class="field"><label>الموظف</label>'+empSelect('ca-id')+'<div class="note" id="ca-nm"></div></div>')+
+      '<div class="fgrid"><div class="field"><label>البند</label><select class="inp" id="ca-c">'+COST_CATS.map(function(c){return '<option>'+c+'</option>';}).join('')+'</select></div><div class="field"><label>المبلغ (ريال)</label><input class="inp" id="ca-a" inputmode="decimal"></div><div class="field"><label>تغطي الفترة من</label><input type="date" class="inp" id="ca-f" value="'+todayStr()+'"></div><div class="field"><label>إلى</label><input type="date" class="inp" id="ca-t"></div></div><div class="field"><label>ملاحظات</label><input class="inp" id="ca-n"></div><p class="note">تُوزَّع التكلفة على شهور الفترة في حساب التكلفة الشهرية (وعلى 12 شهراً إذا لم تُحدد نهاية).</p>','<button class="btn primary" id="ca-ok">حفظ</button>','sm');
+    if (!id) wireEmpName(m,'ca-id','ca-nm');
+    m.q('#ca-ok').onclick=function(){ var b=this; busy(b,true); call('costAdd',{id:id||digits(m.q('#ca-id').value).trim(),cat:m.q('#ca-c').value,amount:digits(m.q('#ca-a').value),from:m.q('#ca-f').value,to:m.q('#ca-t').value,note:m.q('#ca-n').value}).then(function(){ m.close(); toast('✅ سُجلت التكلفة'); after?after():go('costs'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+  });
+}
+function housingModal(h){
+  h=h||{};
+  var f=function(id,l,v,x){ return '<div class="field"><label>'+l+'</label><input class="inp" id="'+id+'" value="'+esc(v==null?'':v)+'" '+(x||'')+'></div>'; };
+  var m=modal(h.name?'تعديل سكن':'إضافة سكن للموظفين','<div class="fgrid">'+f('hs-n','اسم السكن',h.name,'placeholder="مثال: سكن العمال - الرياض"')+f('hs-c','المدينة / الموقع',h.city)+f('hs-r','الإيجار السنوي (ريال)',h.rent||'','inputmode="decimal"')+f('hs-o','تكاليف أخرى سنوية',h.other||'','inputmode="decimal" placeholder="كهرباء، ماء، صيانة"')+f('hs-cap','السعة (عدد الأشخاص)',h.cap||'','inputmode="numeric"')+f('hs-f','بداية العقد',h.from,'type="date"')+f('hs-t','نهاية العقد',h.to,'type="date"')+'</div>'+f('hs-note','ملاحظات',h.note)+'<p class="note">بعدها حدّد لكل موظف «سكن الشركة» واسم السكن من «الرواتب ← بيانات الرواتب».</p>','<button class="btn primary" id="hs-ok">حفظ</button>','sm');
+  m.q('#hs-ok').onclick=function(){ var b=this, g=function(i){return m.q('#'+i).value;}; busy(b,true); call('housingSave',{row:h.row,name:g('hs-n'),city:g('hs-c'),rent:digits(g('hs-r')),other:digits(g('hs-o')),cap:digits(g('hs-cap')),from:g('hs-f'),to:g('hs-t'),note:g('hs-note')}).then(function(){ m.close(); toast('✅ تم الحفظ'); go('costs'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+}
+function vCosts(el){
+  return Promise.all([call('costReport'), call('housingList')]).then(function(res){
+    var d=res[0], H=res[1].rows, T=d.totals; S._housing=H;
+    var h='<div class="row between"><div><h2 class="pg">تكاليف الموظفين</h2><p class="pg-sub">التكلفة الفعلية الشهرية والسنوية: الراتب + حصة الشركة في التأمينات + السكن + مخصص نهاية الخدمة + الرسوم الحكومية والتأمين الطبي</p></div><div class="row">'+(isHR()?'<button class="btn" id="co-add">+ تسجيل تكلفة</button>':'')+'<button class="btn" id="co-xl">⬇️ Excel</button></div></div>';
+    h+='<div class="grid g-kpi">'+kpi('التكلفة الشهرية للشركة',money(T.total),'ريال',null,'var(--brand)')+kpi('التكلفة السنوية',money(T.annual),'ريال',null)+kpi('الرواتب',money(T.salary),'شهرياً',null)+kpi('التأمينات والأخطار',money(T.gosi),'حصة الشركة شهرياً',null)+kpi('السكن',money(T.housing),'شهرياً · الإيجارات '+money(T.rentYear)+' سنوياً',null)+kpi('رسوم وتأمين طبي',money(T.gov),'شهرياً',null)+(d.withEos?kpi('مخصص نهاية الخدمة',money(T.eos),'شهرياً',null):'')+kpi('السعوديون / المقيمون',money(T.saudi)+' / '+money(T.resident),'شهرياً',null)+'</div>';
+    h+='<div class="seg mt" id="co-tabs"><button class="on" data-t="emp">حسب الموظف</button><button data-t="site">حسب مكان العمل</button><button data-t="house">السكن</button><button data-t="log">سجل التكاليف</button></div><div class="mt" id="co-out"></div>';
+    el.innerHTML=h;
+    var tabs={
+      emp:function(o){ o.innerHTML='<input class="inp" id="co-q" placeholder="بحث..." style="max-width:300px"><div class="mt" id="co-et"></div>';
+        var draw=function(){ var q=norm($('co-q').value); var L=d.rows.filter(function(r){ return !q||norm([r.name,r.id,r.job,r.site].join(' ')).indexOf(q)>=0; }).sort(function(a,b){return b.total-a.total;});
+          $('co-et').innerHTML='<div class="tbl-wrap" style="max-height:620px"><table><thead><tr><th>الموظف</th><th>الراتب</th><th>التأمينات</th><th>السكن</th><th>رسوم وتأمين</th>'+(d.withEos?'<th>نهاية الخدمة</th>':'')+'<th>الشهري</th><th>السنوي</th></tr></thead><tbody>'+L.map(function(r){
+            return '<tr class="clk" data-ce="'+esc(r.id)+'"><td><b>'+esc(r.name)+'</b><div class="note">'+esc(r.group)+' · '+esc(r.site||'')+'</div></td><td class="money">'+money(r.salary)+(r.noSalary?' <span class="b b-amber">بدون راتب</span>':'')+'</td><td class="money">'+money(r.gosi)+'<div class="note">'+esc(r.gosiNote)+'</div></td><td class="money">'+(r.housing?money(r.housing)+'<div class="note">'+esc(r.hName)+'</div>':'—')+'</td><td class="money">'+(r.gov?money(r.gov):'—')+'</td>'+(d.withEos?'<td class="money">'+money(r.eos)+'</td>':'')+'<td class="money"><b>'+money(r.total)+'</b></td><td class="money">'+money(r.annual)+'</td></tr>'; }).join('')+'</tbody></table></div>';
+          $('co-et').querySelectorAll('[data-ce]').forEach(function(tr){ tr.onclick=function(){ costDetail(d.rows.filter(function(r){return r.id===tr.dataset.ce;})[0], d); }; }); };
+        $('co-q').addEventListener('input',draw); draw(); },
+      site:function(o){ o.innerHTML=table(['مكان العمل','عدد الموظفين','التكلفة الشهرية','التكلفة السنوية','متوسط تكلفة الموظف'], d.bySite.map(function(g){ return [g.site, g.n, money(g.total), money(g.total*12), money(Math.round(g.total/g.n))]; })); },
+      house:function(o){ o.innerHTML=(isHR()?'<button class="btn primary" id="hs-add">+ إضافة سكن</button>':'')+'<div class="mt">'+(H.length?'<div class="tbl-wrap"><table><thead><tr><th>السكن</th><th>الإيجار السنوي</th><th>تكاليف أخرى</th><th>الساكنون</th><th>تكلفة الفرد شهرياً</th><th>العقد</th>'+(isHR()?'<th></th>':'')+'</tr></thead><tbody>'+H.map(function(x,i){
+          return '<tr><td><b>'+esc(x.name)+'</b><div class="note">'+esc(x.city)+'</div></td><td class="money">'+money(x.rent)+'</td><td class="money">'+(x.other?money(x.other):'—')+'</td><td>'+x.occupants.length+(x.cap?' / '+x.cap:'')+'<div class="note">'+esc(x.occupants.join('، '))+'</div></td><td class="money"><b>'+(x.perHead?money(x.perHead):'—')+'</b></td><td class="note">'+esc([x.from,x.to].filter(Boolean).join(' ← '))+'</td>'+(isHR()?'<td><button class="btn sm" data-he="'+i+'">تعديل</button></td>':'')+'</tr>'; }).join('')+'</tbody></table></div>':'<div class="empty">لا توجد سكنات مسجلة. أضف سكن الشركة وإيجاره السنوي، ثم حدّد ساكنيه من بيانات الرواتب.</div>')+'</div>';
+        if ($('hs-add')) $('hs-add').onclick=function(){ housingModal(); };
+        o.querySelectorAll('[data-he]').forEach(function(b){ b.onclick=function(){ housingModal(H[+b.dataset.he]); }; }); },
+      log:function(o){ o.innerHTML=d.costs.length?'<div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>الموظف</th><th>البند</th><th>المبلغ</th><th>الفترة</th><th>ملاحظات</th>'+(isHR()?'<th></th>':'')+'</tr></thead><tbody>'+d.costs.map(function(c){
+          return '<tr><td>'+esc(c.at)+'</td><td>'+esc(c.name)+'</td><td>'+esc(c.cat)+'</td><td class="money">'+money(c.amount)+'</td><td class="note">'+esc([c.from,c.to].filter(Boolean).join(' ← '))+'</td><td class="note">'+esc(c.note)+'</td>'+(isHR()?'<td><button class="btn sm danger" data-cd="'+c.row+'">حذف</button></td>':'')+'</tr>'; }).join('')+'</tbody></table></div>':'<div class="empty">لا توجد تكاليف مسجلة. تُسجَّل تلقائياً عند تجديد الإقامة أو التأمين، أو يدوياً.</div>';
+        o.querySelectorAll('[data-cd]').forEach(function(b){ b.onclick=function(){ if (!confirm('حذف هذه التكلفة؟')) return; call('costDel',{row:+b.dataset.cd}).then(function(){ toast('حُذفت'); go('costs'); }).catch(function(e){ toast(e.message,true); }); }; }); }
+    };
+    $('co-tabs').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ $('co-tabs').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); tabs[b.dataset.t]($('co-out')); }; });
+    tabs.emp($('co-out'));
+    if ($('co-add')) $('co-add').onclick=function(){ costAddModal(); };
+    $('co-xl').onclick=function(){ var hd=['رقم الإقامة / الهوية','الاسم','الفئة','مكان العمل','الراتب','التأمينات (حصة الشركة)','السكن','رسوم وتأمين طبي','مخصص نهاية الخدمة','التكلفة الشهرية','التكلفة السنوية'];
+      dlXlsx('تكاليف الموظفين '+todayStr()+'.xlsx',[hd].concat(d.rows.map(function(r){ return [r.id,r.name,r.group,r.site,r.salary,r.gosi,r.housing,r.gov,r.eos,r.total,r.annual]; })).concat([['','الإجمالي','','',T.salary,T.gosi,T.housing,T.gov,T.eos,T.total,T.annual]]),'التكاليف',[0]); };
+  });
+}
+function costDetail(r, d){
+  var cats=Object.keys(r.byCat||{});
+  modal('تكلفة الموظف — '+r.name, '<div class="grid g-kpi">'+kpi('شهرياً',money(r.total),'ريال',null,'var(--brand)')+kpi('سنوياً',money(r.annual),'ريال',null)+'</div>'+
+    '<table class="mt"><tbody><tr><td>الراتب الإجمالي</td><td class="money">'+money(r.salary)+'</td></tr><tr><td>التأمينات / الأخطار المهنية (على الشركة) <span class="note">'+esc(r.gosiNote)+'</span></td><td class="money">'+money(r.gosi)+'</td></tr><tr><td>السكن '+esc(r.hName?'('+r.hName+')':'')+'</td><td class="money">'+money(r.housing)+'</td></tr>'+
+    cats.map(function(c){ return '<tr><td>'+esc(c)+'</td><td class="money">'+money(r.byCat[c])+'</td></tr>'; }).join('')+(d.withEos?'<tr><td>مخصص نهاية الخدمة</td><td class="money">'+money(r.eos)+'</td></tr>':'')+'<tr><th>الإجمالي الشهري</th><th class="money">'+money(r.total)+'</th></tr></tbody></table>'+
+    '<p class="note">الرسوم الحكومية والتأمين الطبي موزعة شهرياً على فترة كل تكلفة مسجلة.</p>', isHR()?'<button class="btn" id="cd-add">+ تسجيل تكلفة لهذا الموظف</button>':'', 'sm');
+  var b=document.getElementById('cd-add'); if (b) b.onclick=function(){ costAddModal(r.id, r.name); };
+}
+/* ملخص مالي داخل ملف الموظف (HR) */
+function empFinanceHtml(f, id){
+  var h='<div class="sec-t">العهد</div>'+(f.assets.length?'<div class="list">'+f.assets.map(function(a){ return '<div class="item"><div class="av">📦</div><div class="main"><b>'+esc(a.type)+(a.desc?' — '+esc(a.desc):'')+'</b><span>'+(a.serial?esc(a.serial)+' · ':'')+'سُلّمت '+esc(a.given)+(a.value?' · '+money(a.value)+' ريال':'')+(a.st!=='لدى الموظف'?' · مُستلمة '+esc(a.back)+' ('+esc(a.cond)+')':'')+'</span></div>'+(a.st==='لدى الموظف'?(isHR()?'<button class="btn sm" data-far="'+esc(a.no)+'">استلام</button>':'<span class="b b-blue">لدى الموظف</span>'):'<span class="b b-green">مُستلمة</span>')+'</div>'; }).join('')+'</div>':'<div class="note">لا توجد عهد.</div>')+(isHR()?'<button class="btn sm mt-s" id="fa-add">+ تسليم عهدة</button>':'');
+  h+='<div class="sec-t">السلف</div>'+(f.loans.length?table(['الرقم','المبلغ','القسط','المتبقي','الحالة'], f.loans.map(function(l){ return [l.no, money(l.amt), money(l.inst), money(l.rem), l.st]; })):'<div class="note">لا توجد سلف.</div>');
+  h+='<div class="sec-t">التكاليف المسجلة</div>'+(f.costs.length?table(['التاريخ','البند','المبلغ','الفترة'], f.costs.slice(0,20).map(function(c){ return [c.at, c.cat, money(c.amount), [c.from,c.to].filter(Boolean).join(' ← ')]; })):'<div class="note">لا توجد تكاليف مسجلة.</div>')+(isHR()?'<button class="btn sm mt-s" id="fc-add">+ تسجيل تكلفة</button>':'');
+  return h;
+}
+
 function termModal(id, name, reason, end){
   var R=['انتهاء العقد محدد المدة وعدم تجديده','استقالة','اتفاق الطرفين على إنهاء العقد','إنهاء من صاحب العمل','فصل وفق المادة 80','ترك العمل وفق المادة 81','بلوغ سن التقاعد / العجز / الوفاة','نقل خدمات','أخرى'];
   if (reason && R.indexOf(reason)<0) R.unshift(reason);
@@ -1728,7 +1903,7 @@ function vEos(el){
     if (S._eosId){ $('eo-id').value=S._eosId; $('eo-id').dispatchEvent(new Event('input')); S._eosId=null; }
     function payload(){ var g=function(i){return $(i).value;}; return {id:digits(g('eo-id')).trim(),end:g('eo-end'),reason:g('eo-r'),contractType:g('eo-ct'),join:g('eo-join'),leaveDays:digits(g('eo-ld')),salaryDays:digits(g('eo-sd')),noticeServed:g('eo-ns'),noticeDays:digits(g('eo-nd')),ticket:digits(g('eo-tk')),additions:digits(g('eo-ad')),deductions:digits(g('eo-dd'))}; }
     $('eo-go').onclick=function(){ var b=this; busy(b,true);
-      call('eosCalc',payload()).then(function(x){ busy(b,false); $('eo-res').innerHTML=eosDoc(x)+'<div class="row mt no-print"><button class="btn primary" id="eo-save">💾 حفظ المخالصة</button><button class="btn" id="eo-print">🖨️ طباعة</button></div>';
+      call('eosCalc',payload()).then(function(x){ busy(b,false); $('eo-res').innerHTML=((x.openAssets&&x.openAssets.length)||x.loanRem?'<div class="banner no-print" style="margin-top:0">⚠️ '+(x.openAssets&&x.openAssets.length?'لدى الموظف عهد لم تُستلم: '+esc(x.openAssets.join('، '))+'. ':'')+(x.loanRem?'متبقٍ عليه سلف بقيمة '+money(x.loanRem)+' ريال — أضفها في «خصومات» إذا ستُخصم من المخالصة.':'')+'</div>':'')+eosDoc(x)+'<div class="row mt no-print"><button class="btn primary" id="eo-save">💾 حفظ المخالصة</button><button class="btn" id="eo-print">🖨️ طباعة</button></div>';
         $('eo-print').onclick=function(){ window.print(); };
         $('eo-save').onclick=function(){ var bb=this, pl=payload(); busy(bb,true); call('eosSave',pl).then(function(x){ busy(bb,false); bb.disabled=true; bb.textContent='✅ حُفظت المخالصة'; toast('✅ حُفظت في ورقة «📄 مخالصات نهاية الخدمة»');
           var rs=d.reasons.filter(function(r){return r.k===pl.reason;})[0];
