@@ -552,6 +552,7 @@ function startApp(){
   var h=(location.hash||'').replace('#','');
   go(tabs.indexOf(h)>=0 ? h : tabs[0]);
   if (tabs.indexOf('evals')>=0) refreshEvCount();
+  if (isStaff()) call('licInfo').then(function(L){ if (!L.over && !L.full) return; var bar=document.createElement('div'); bar.className='testbar'; bar.style.background='#b45309'; bar.textContent=L.over?('⚠️ عدد الموظفين ('+L.count+') أكبر من حد الترخيص ('+L.limit+') — تواصل مع مزوّد النظام لترقية الباقة'):('وصلت إلى الحد الأقصى في باقتك ('+L.limit+' موظف)'); var app=$('app'); if (app) app.insertBefore(bar, app.firstChild); }).catch(function(){});
   try { if (isHR() && typeof apiUrl==='function' && apiUrl() && /\/macros\/s\/([\w-]+)\//.test(apiUrl())) call('setPortal',{url:location.origin+location.pathname+'?c='+apiUrl().match(/\/macros\/s\/([\w-]+)\//)[1]}).catch(function(){}); } catch(e){}
 }
 function go(v){
@@ -1054,6 +1055,14 @@ function bandsBar(r){
 }
 
 /* ---------- الإعدادات ---------- */
+function licHtml(L){
+  return '<div class="row between"><h3 style="margin:0">🔑 الترخيص</h3><span class="b '+(L.trial?'b-amber':L.over?'b-red':'b-green')+'">'+esc(L.plan)+'</span></div>'+
+    '<p class="mt-s">عدد الموظفين: <b>'+L.count+'</b>'+(L.unlimited?'':' من <b>'+L.limit+'</b>')+(L.key?' · المفتاح '+esc(L.key):'')+'</p>'+
+    (L.over?'<div class="banner">⚠️ عدد الموظفين أكبر من حد الباقة: لا يمكن إضافة موظفين أو حفظ المسير حتى الترقية.</div>':L.full?'<div class="banner">وصلت إلى الحد الأقصى في باقتك. لإضافة موظفين تواصل معنا للترقية.</div>':'')+
+    (isHR()?'<div class="row mt-s"><input class="inp grow" id="lic-k" dir="ltr" placeholder="TQ30-XXXXXXXXXXXX" style="max-width:280px"><button class="btn primary" id="lic-ok">تفعيل المفتاح</button></div><p class="note">للحصول على مفتاح أو ترقية الباقة تواصل مع مزوّد النظام.</p>':'');
+}
+function loadLic(){ var c=$('lic-card'); if (!c) return; call('licInfo').then(function(L){ c.innerHTML=licHtml(L);
+  var b=$('lic-ok'); if (b) b.onclick=function(){ busy(b,true); call('licSave',{key:$('lic-k').value}).then(function(L2){ toast('✅ فُعّل الترخيص: '+L2.plan); loadLic(); }).catch(function(e){ busy(b,false); toast(e.message,true); }); }; }).catch(function(e){ c.innerHTML='<div class="err">'+esc(e.message)+'</div>'; }); }
 function vSettings(el){
   return call('getSettings').then(function(list){
     var groups=[['عام',['اسم الشركة','اسم النظام','اللون الرئيسي','بادئة الرقم الوظيفي']],['الرسائل والتجربة',['وضع التجربة','بريد مدير النظام','بريد إشعارات HR']],['الطلبات والدخول',['السماح للموظفين بتقديم طلبات','موافقة الإجازات','مدة الجلسة (ساعات)']],['نطاقات',['مستبعدون من نطاقات']],['الرواتب ونهاية الخدمة',['نسبة التأمينات - النظام القديم %','نسبة التأمينات - النظام الجديد %','الحد الأعلى لأجر التأمينات','خصم الغياب والتأخير من الحضور','ساعات العمل اليومية','أجر نهاية الخدمة','أجر رصيد الإجازات']],['الحضور والانصراف',['تفعيل الحضور والانصراف','بداية الدوام','نهاية الدوام','سماحية التأخير (دقائق)','منع التسجيل خارج النطاق','أقصى دقة مقبولة للموقع (متر)','ربط الموظف بمكان عمله']],['الجزاءات',['أجر احتساب الجزاءات','مدة احتساب تكرار المخالفة (يوم)','الحد الأقصى لخصم الجزاءات شهرياً (أيام)','حصة الشركة في التأمينات - النظام القديم %','حصة الشركة في التأمينات - النظام الجديد %','الأخطار المهنية لغير السعوديين %','احتساب مخصص نهاية الخدمة في التكلفة']],['تقييم الأداء',['تفعيل تقييم الأداء','مدة فترة التجربة (يوم)','تنبيه تقييم التجربة قبل (يوم)','تنبيه التقييم السنوي قبل (يوم)','تذكير المقيّم كل (يوم)','يُعد التقييم متأخراً بعد (يوم)']]];
@@ -1069,15 +1078,16 @@ function vSettings(el){
     }
     var byK={}; list.forEach(function(it){ byK[it.k]=it; });
     groups.forEach(function(g){ var items=g[1].filter(function(k){return byK[k];}); if (!items.length) return; h+='<div class="card mt"><h3>'+esc(g[0])+'</h3><div class="fgrid">'+items.map(function(k){return field(byK[k]);}).join('')+'</div></div>'; });
-    var rest=list.filter(function(it){return !used[it.k];}); if (rest.length) h+='<div class="card mt"><h3>أخرى</h3><div class="fgrid">'+rest.map(field).join('')+'</div></div>';
+    var rest=list.filter(function(it){return !used[it.k] && it.k!=='مفتاح الترخيص';}); if (rest.length) h+='<div class="card mt"><h3>أخرى</h3><div class="fgrid">'+rest.map(field).join('')+'</div></div>';
     var shareUrl = (typeof apiUrl==='function' && apiUrl() && /\/macros\/s\/([\w-]+)\//.test(apiUrl())) ? location.origin+location.pathname+'?c='+apiUrl().match(/\/macros\/s\/([\w-]+)\//)[1] : '';
     if (shareUrl) h='<div class="card"><h3>🔗 رابط الموظفين</h3><p class="note" style="margin-top:0">أرسل هذا الرابط إلى الموظفين (أو اطبع رمز QR وعلّقه في المكتب). عند فتحه يرتبط التطبيق بالشركة تلقائياً.</p>'+
       '<div class="row"><input class="inp grow" id="sh-url" dir="ltr" readonly value="'+esc(shareUrl)+'"><button class="btn primary" id="sh-copy">نسخ</button><a class="btn" id="sh-wa" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent('بوابة الموارد البشرية — ادخل من هنا: '+shareUrl)+'">واتساب</a></div>'+
       '<div class="row mt" style="align-items:flex-start"><img id="sh-qr" alt="QR" width="160" height="160" style="border-radius:12px;background:#fff;padding:8px;border:1px solid var(--line)"><p class="note">امسح هذا الرمز بكاميرا الجوال لفتح البوابة مباشرة.</p></div></div>'+h;
     h+='<div class="mt"><button class="btn primary" id="st-save">💾 حفظ الإعدادات</button></div>';
     h+='<div class="card mt"><div class="row between"><h3 style="margin:0">🔐 الصلاحيات</h3><button class="btn sm primary" id="pm-add">+ إضافة</button></div><p class="note">HR = كل الصلاحيات · مطّلع = يطّلع على كل شيء دون تعديل. لا حاجة لإضافة الموظفين العاديين هنا، ويُحدَّد المدير المباشر من ملف الموظف.</p><div id="pm-list">'+spin()+'</div></div>';
+    h+='<div class="card mt" id="lic-card"><h3>🔑 الترخيص</h3>'+spin()+'</div>';
     el.innerHTML=h;
-    loadPerms();
+    loadPerms(); loadLic();
     if (shareUrl) {
       $('sh-copy').onclick=function(){ var i=$('sh-url'); i.select(); try { navigator.clipboard.writeText(shareUrl).then(function(){toast('✅ نُسخ الرابط');},function(){ document.execCommand('copy'); toast('✅ نُسخ'); }); } catch(e){ document.execCommand('copy'); toast('✅ نُسخ'); } };
       $('sh-qr').src='https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=0&data='+encodeURIComponent(shareUrl);
