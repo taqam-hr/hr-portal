@@ -488,7 +488,8 @@ var VIEWS = {
   evals: { t:'تقييم الأداء', ev:true, fn: vEvals },
   loans: { t:'السلف', staff:true, fn: vLoans },
   assets: { t:'العهد', staff:true, fn: vAssets },
-  costs: { t:'تكاليف الموظفين', staff:true, fn: vCosts }
+  costs: { t:'تكاليف الموظفين', staff:true, fn: vCosts },
+  pens: { t:'المخالفات والجزاءات', staff:true, fn: vPens }
 };
 function allowedViews(){
   return Object.keys(VIEWS).filter(function(k){
@@ -520,11 +521,12 @@ var ICONS={
   myreq:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
   loans:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
   assets:'<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+  pens:'<path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
   costs:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   evals:'<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>'
 };
 function ico(k){ return '<svg viewBox="0 0 24 24">'+(ICONS[k]||'')+'</svg>'; }
-var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','docs','assets']],['العمليات اليومية',['reqs','att','lt']],['المالية',['pay','loans','costs','eos']],['الإدارة',['nq','act','set']],['الأداء',['evals']],['حسابي',['me','myatt','team','leave','myreq']]];
+var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','docs','assets']],['العمليات اليومية',['reqs','att','lt','pens']],['المالية',['pay','loans','costs','eos']],['الإدارة',['nq','act','set']],['الأداء',['evals']],['حسابي',['me','myatt','team','leave','myreq']]];
 var NAV_SHORT={dash:'الرئيسية',emps:'الموظفين',reqs:'الطلبات',att:'الحضور',me:'ملفي',myatt:'حضوري',leave:'إجازة',myreq:'طلباتي',team:'فريقي',pay:'الرواتب'};
 function toggleSide(open){ $('side').classList.toggle('open',open); $('scrim').classList.toggle('open',open); }
 function startApp(){
@@ -1054,7 +1056,7 @@ function bandsBar(r){
 /* ---------- الإعدادات ---------- */
 function vSettings(el){
   return call('getSettings').then(function(list){
-    var groups=[['عام',['اسم الشركة','اسم النظام','اللون الرئيسي','بادئة الرقم الوظيفي']],['الرسائل والتجربة',['وضع التجربة','بريد مدير النظام','بريد إشعارات HR']],['الطلبات والدخول',['السماح للموظفين بتقديم طلبات','موافقة الإجازات','مدة الجلسة (ساعات)']],['نطاقات',['مستبعدون من نطاقات']],['الرواتب ونهاية الخدمة',['نسبة التأمينات - النظام القديم %','نسبة التأمينات - النظام الجديد %','الحد الأعلى لأجر التأمينات','خصم الغياب والتأخير من الحضور','ساعات العمل اليومية','أجر نهاية الخدمة','أجر رصيد الإجازات']],['الحضور والانصراف',['تفعيل الحضور والانصراف','بداية الدوام','نهاية الدوام','سماحية التأخير (دقائق)','منع التسجيل خارج النطاق','أقصى دقة مقبولة للموقع (متر)','ربط الموظف بمكان عمله']],['تقييم الأداء',['تفعيل تقييم الأداء','مدة فترة التجربة (يوم)','تنبيه تقييم التجربة قبل (يوم)','تنبيه التقييم السنوي قبل (يوم)','تذكير المقيّم كل (يوم)','يُعد التقييم متأخراً بعد (يوم)']]];
+    var groups=[['عام',['اسم الشركة','اسم النظام','اللون الرئيسي','بادئة الرقم الوظيفي']],['الرسائل والتجربة',['وضع التجربة','بريد مدير النظام','بريد إشعارات HR']],['الطلبات والدخول',['السماح للموظفين بتقديم طلبات','موافقة الإجازات','مدة الجلسة (ساعات)']],['نطاقات',['مستبعدون من نطاقات']],['الرواتب ونهاية الخدمة',['نسبة التأمينات - النظام القديم %','نسبة التأمينات - النظام الجديد %','الحد الأعلى لأجر التأمينات','خصم الغياب والتأخير من الحضور','ساعات العمل اليومية','أجر نهاية الخدمة','أجر رصيد الإجازات']],['الحضور والانصراف',['تفعيل الحضور والانصراف','بداية الدوام','نهاية الدوام','سماحية التأخير (دقائق)','منع التسجيل خارج النطاق','أقصى دقة مقبولة للموقع (متر)','ربط الموظف بمكان عمله']],['الجزاءات',['أجر احتساب الجزاءات','مدة احتساب تكرار المخالفة (يوم)','الحد الأقصى لخصم الجزاءات شهرياً (أيام)','حصة الشركة في التأمينات - النظام القديم %','حصة الشركة في التأمينات - النظام الجديد %','الأخطار المهنية لغير السعوديين %','احتساب مخصص نهاية الخدمة في التكلفة']],['تقييم الأداء',['تفعيل تقييم الأداء','مدة فترة التجربة (يوم)','تنبيه تقييم التجربة قبل (يوم)','تنبيه التقييم السنوي قبل (يوم)','تذكير المقيّم كل (يوم)','يُعد التقييم متأخراً بعد (يوم)']]];
     var used={}, h='<h2 class="pg">الإعدادات</h2><p class="pg-sub">تُحفظ التغييرات في ورقة «⚙️ إعدادات النظام» وتُطبَّق فوراً</p><div id="st-err"></div>';
     function field(it){
       used[it.k]=1; var id='set-'+Object.keys(used).length, inp;
@@ -1151,6 +1153,7 @@ function vMe(el){
       b.innerHTML='<div class="card mt"><div class="row between"><h3 style="margin:0">💳 سلفي</h3><button class="btn sm primary" id="me-loan">+ طلب سلفة</button></div>'+(f.loans.length?table(['الرقم','المبلغ','القسط الشهري','المتبقي','الحالة'], f.loans.map(function(l){ return [l.no, money(l.amt), money(l.inst), money(l.rem), l.st]; })):'<p class="note">لا توجد سلف.</p>')+'</div>'+
         (f.assets.length?'<div class="card mt"><h3>📦 عهدي</h3>'+table(['النوع','الوصف','الرقم التسلسلي','تاريخ التسليم','الحالة'], f.assets.map(function(a){ return [a.type, a.desc, a.serial, a.given, a.st]; }))+'</div>':'');
       $('me-loan').onclick=loanRequestModal; }).catch(function(){});
+    call('myPens').then(function(L){ if (!L.length) return; var b=document.createElement('div'); b.innerHTML=myPensCard(L); el.appendChild(b); bindMyPens(b, L); }).catch(function(){});
   });
 }
 
@@ -1596,7 +1599,7 @@ function evFormModal(no){
   call('evalForm',{no:no}).then(function(d){
     var r=d.ev, e=d.emp, ann=r.type==='سنوي';
     m.q('.md-h h3').textContent='تقييم '+r.type+' — '+e.name;
-    var h='<div class="result" style="margin-top:0"><b>'+esc(e.name)+'</b> <span class="note" dir="ltr">'+esc(e.id)+'</span><div class="note">'+esc([e.job,e.site].filter(Boolean).join(' · '))+(e.join?' · الانضمام '+esc(e.join):'')+' · '+(ann?'نهاية العقد ':'نهاية فترة التجربة ')+esc(r.due)+'</div></div><div id="evf-err"></div>';
+    var h='<div class="result" style="margin-top:0"><b>'+esc(e.name)+'</b> <span class="note" dir="ltr">'+esc(e.id)+'</span><div class="note">'+esc([e.job,e.site].filter(Boolean).join(' · '))+(e.join?' · الانضمام '+esc(e.join):'')+' · '+(ann?'نهاية العقد ':'نهاية فترة التجربة ')+esc(r.due)+'</div></div><div id="evf-err"></div>'+(d.deprived&&d.deprived.length?'<div class="banner">⚠️ موقّع على الموظف جزاء الحرمان من الترقية أو العلاوة: '+esc(d.deprived.join('، '))+'</div>':'');
     h+='<div class="sec-t">التقييم (1 = ضعيف · 5 = ممتاز)</div>';
     d.questions.forEach(function(q,i){
       if (q.t==='score') h+='<div class="evq"><div class="evq-t">'+esc(q.q)+'</div><div class="evq-s" data-q="'+i+'">'+[1,2,3,4,5].map(function(n){ return '<button type="button" data-v="'+n+'">'+n+'</button>'; }).join('')+'</div></div>';
@@ -1860,6 +1863,92 @@ function empFinanceHtml(f, id){
   h+='<div class="sec-t">السلف</div>'+(f.loans.length?table(['الرقم','المبلغ','القسط','المتبقي','الحالة'], f.loans.map(function(l){ return [l.no, money(l.amt), money(l.inst), money(l.rem), l.st]; })):'<div class="note">لا توجد سلف.</div>');
   h+='<div class="sec-t">التكاليف المسجلة</div>'+(f.costs.length?table(['التاريخ','البند','المبلغ','الفترة'], f.costs.slice(0,20).map(function(c){ return [c.at, c.cat, money(c.amount), [c.from,c.to].filter(Boolean).join(' ← ')]; })):'<div class="note">لا توجد تكاليف مسجلة.</div>')+(isHR()?'<button class="btn sm mt-s" id="fc-add">+ تسجيل تكلفة</button>':'');
   return h;
+}
+
+/* ---------- المخالفات والجزاءات ---------- */
+var PEN_CLS={'بانتظار إفادة الموظف':'b-amber','بانتظار القرار':'b-blue','موقّعة':'b-red','محفوظة':'b-gray'};
+function penBadge(st){ return '<span class="b '+(PEN_CLS[st]||'b-gray')+'">'+esc(st)+'</span>'; }
+function vPens(el){
+  return Promise.all([call('penList'), call('penMeta')]).then(function(res){
+    var d=res[0], meta=res[1], c=d.counts; S._penMeta=meta;
+    var h='<div class="row between"><div><h2 class="pg">المخالفات والجزاءات</h2><p class="pg-sub">وفق لائحة تنظيم العمل المعتمدة — التكرار يُحتسب خلال '+meta.cfg.window+' يوماً، والخصم بحد أقصى أجر '+meta.cfg.cap+' أيام شهرياً</p></div>'+(isHR()?'<button class="btn primary" id="pn-add">+ تسجيل مخالفة</button>':'')+'</div>'+
+      '<div class="grid g-kpi">'+kpi('بانتظار إفادة الموظف',c.wait,'',null,c.wait?'var(--orange)':'')+kpi('بانتظار القرار',c.dec,'',null,c.dec?'var(--orange)':'')+kpi('جزاءات موقّعة',c.on,'',null)+kpi('تظلمات مفتوحة',c.gr,'',null,c.gr?'var(--red)':'')+kpi('الغرامات',money(c.fines),'خُصم منها '+money(c.finesDed)+' — تُقيَّد في سجل خاص (المادة 53)',null)+'</div>'+
+      '<div class="row mt"><input class="inp grow" id="pn-q" placeholder="بحث بالموظف أو المخالفة..." style="max-width:320px"><div class="seg" id="pn-f"><button class="on" data-f="">الكل</button><button data-f="بانتظار إفادة الموظف">بانتظار الإفادة</button><button data-f="بانتظار القرار">بانتظار القرار</button><button data-f="موقّعة">موقّعة</button><button data-f="gr">تظلمات</button></div></div><div class="mt" id="pn-t"></div>'+
+      '<p class="note mt">جدول المخالفات في ورقة «⚖️ جدول المخالفات» ويمكن تعديله بما يطابق اللائحة المعتمدة.</p>';
+    el.innerHTML=h; var f='';
+    function draw(){ var q=norm($('pn-q').value);
+      var L=d.rows.filter(function(x){ if (f==='gr') return x.gr && !x.grResp; return (!f||x.st===f) && (!q||norm([x.name,x.id,x.viol,x.no].join(' ')).indexOf(q)>=0); });
+      $('pn-t').innerHTML=L.length?'<div class="tbl-wrap"><table><thead><tr><th>الرقم</th><th>الموظف</th><th>المخالفة</th><th>التاريخ</th><th>المرة</th><th>الجزاء</th><th>الغرامة</th><th>الحالة</th></tr></thead><tbody>'+L.map(function(x){
+        return '<tr class="clk" data-pn="'+esc(x.no)+'"><td dir="ltr">'+esc(x.no)+'</td><td><b>'+esc(x.name)+'</b></td><td style="max-width:320px">'+esc(x.viol)+'</td><td>'+esc(x.date)+'</td><td>'+x.n+'</td><td>'+esc(x.pen||x.sugg)+(x.pen?'':' <span class="note">(مقترح)</span>')+'</td><td class="money">'+(x.amt?money(x.amt)+(x.ded?'<div class="note">خُصم '+money(x.ded)+'</div>':''):'—')+'</td><td>'+penBadge(x.st)+(x.gr&&!x.grResp?' <span class="b b-red">تظلم</span>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>':'<div class="empty">لا توجد مخالفات</div>';
+      $('pn-t').querySelectorAll('[data-pn]').forEach(function(tr){ tr.onclick=function(){ penDetail(d.rows.filter(function(x){return x.no===tr.dataset.pn;})[0], meta); }; });
+    }
+    $('pn-f').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ f=b.dataset.f; $('pn-f').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); draw(); }; });
+    $('pn-q').addEventListener('input',draw); if ($('pn-add')) $('pn-add').onclick=function(){ penRecordModal(meta); };
+    draw();
+  });
+}
+function penRecordModal(meta){
+  ensureEmps().then(function(){
+    var secs=[]; meta.table.forEach(function(v){ if (secs.indexOf(v.sec)<0) secs.push(v.sec); });
+    var m=modal('تسجيل مخالفة','<div class="field"><label>الموظف</label>'+empSelect('pr-id')+'<div class="note" id="pr-nm"></div></div>'+
+      '<div class="field"><label>المخالفة (من جدول اللائحة)</label><select class="inp" id="pr-c"><option value=""></option>'+secs.map(function(s){ return '<optgroup label="مخالفات تتعلق بـ'+esc(s)+'">'+meta.table.filter(function(v){return v.sec===s;}).map(function(v){ return '<option value="'+esc(v.code)+'">'+esc(v.num+'. '+v.text)+'</option>'; }).join('')+'</optgroup>'; }).join('')+'</select></div>'+
+      '<div class="result" id="pr-pens" style="margin:0 0 10px">اختر المخالفة لعرض الجزاءات المقررة</div>'+
+      '<div class="fgrid"><div class="field"><label>تاريخ المخالفة</label><input type="date" class="inp" id="pr-d" value="'+todayStr()+'"></div><div class="field"><label>تاريخ العلم بها</label><input type="date" class="inp" id="pr-k" value="'+todayStr()+'"></div></div>'+
+      '<div class="field"><label>تفاصيل المخالفة</label><textarea class="inp" id="pr-det" placeholder="الوقائع: الوقت، المكان، الشهود..."></textarea></div><p class="note">سيُبلَّغ الموظف كتابياً بالمخالفة ويُطلب منه تقديم إفادته (المادتان 47 و51)، ويحدد النظام رقم التكرار والجزاء المقرر تلقائياً.</p>',
+      '<button class="btn primary" id="pr-ok">تسجيل وإبلاغ الموظف</button>','lg');
+    wireEmpName(m,'pr-id','pr-nm');
+    m.q('#pr-c').onchange=function(){ var v=meta.table.filter(function(x){return x.code===m.q('#pr-c').value;})[0]; m.q('#pr-pens').innerHTML=v?'<b>الجزاءات المقررة:</b> أول مرة: '+esc(v.pens[0])+' · ثاني مرة: '+esc(v.pens[1])+' · ثالث مرة: '+esc(v.pens[2])+' · رابع مرة: '+esc(v.pens[3])+(v.extra?'<div class="note">'+esc(v.extra)+' (يُحسم عبر خانات الغياب والتأخير في المسير)</div>':''):''; };
+    m.q('#pr-ok').onclick=function(){ var b=this; busy(b,true); call('penRecord',{id:digits(m.q('#pr-id').value).trim(),code:m.q('#pr-c').value,date:m.q('#pr-d').value,known:m.q('#pr-k').value,details:m.q('#pr-det').value}).then(function(r){ m.close(); toast('✅ سُجلت المخالفة '+r.no+' — المرة '+r.n+' — الجزاء المقرر: '+r.sugg); go('pens'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+  });
+}
+function penDetail(x, meta){
+  var v=(meta.table||[]).filter(function(t){return t.code===x.code;})[0];
+  var h='<dl class="kv"><div><dt>الموظف</dt><dd>'+esc(x.name)+' <span class="note" dir="ltr">'+esc(x.id)+'</span></dd></div><div><dt>المخالفة</dt><dd>'+esc(x.viol)+'</dd></div><div><dt>تاريخ المخالفة / العلم</dt><dd>'+esc(x.date)+' / '+esc(x.known)+'</dd></div><div><dt>التكرار</dt><dd>المرة '+x.n+' خلال '+meta.cfg.window+' يوماً</dd></div><div><dt>الجزاء حسب اللائحة</dt><dd><b>'+esc(x.sugg)+'</b></dd></div>'+(x.det?'<div><dt>التفاصيل</dt><dd>'+esc(x.det)+'</dd></div>':'')+(x.extra?'<div><dt>ملاحظة</dt><dd>'+esc(x.extra)+'</dd></div>':'')+'</dl>';
+  h+='<div class="sec-t">إفادة الموظف</div>'+(x.reply?'<div class="result" style="margin-top:0">'+esc(x.reply)+'<div class="note">'+esc(x.replyAt)+'</div></div>':'<p class="note">لم يقدّم الموظف إفادته بعد.</p>');
+  if (x.st==='موقّعة'||x.st==='محفوظة') h+='<div class="sec-t">القرار</div><div class="result" style="margin-top:0"><b>'+esc(x.st==='محفوظة'?'حُفظت دون جزاء':x.pen)+'</b>'+(x.amt?' — غرامة '+money(x.amt)+' ريال (خُصم '+money(x.ded)+')':'')+'<div class="note">'+esc(x.decBy)+' · '+esc(x.decAt)+(x.decNote?' — '+esc(x.decNote):'')+'</div></div>';
+  if (x.gr) h+='<div class="sec-t" style="color:var(--red)">التظلم</div><div class="banner" style="margin-top:0">'+esc(x.gr)+'<div class="note">'+esc(x.grAt)+'</div></div>'+(x.grResp?'<p><b>نتيجة التظلم:</b> '+esc(x.grResp)+'</p>':'');
+  var foot='<button class="btn" id="pd-n">🖨️ إشعار المخالفة</button>'+(x.st==='موقّعة'?'<button class="btn" id="pd-l">🖨️ قرار الجزاء</button>':'');
+  if (isHR() && (x.st==='بانتظار إفادة الموظف'||x.st==='بانتظار القرار')) foot='<button class="btn primary" id="pd-dec">توقيع الجزاء</button><button class="btn" id="pd-cancel">حفظ دون جزاء</button>'+foot;
+  if (isHR() && x.gr && !x.grResp) foot='<button class="btn primary" id="pd-gr">البت في التظلم</button>'+foot;
+  if (isHR() && x.st==='موقّعة' && /فصل/.test(x.kind)) foot+='<button class="btn danger" id="pd-term">⛔ إنهاء الخدمة</button>';
+  var m=modal('المخالفة '+x.no, h, foot, 'lg');
+  m.q('#pd-n').onclick=function(){ penLetter(x,'notice'); };
+  if (m.q('#pd-l')) m.q('#pd-l').onclick=function(){ penLetter(x,'decision'); };
+  if (m.q('#pd-cancel')) m.q('#pd-cancel').onclick=function(){ var n=prompt('سبب الحفظ (مثال: ثبت وجود عذر مقبول):'); if (n===null) return; call('penDecide',{no:x.no,cancel:true,note:n}).then(function(){ m.close(); toast('حُفظت المخالفة'); go('pens'); }).catch(function(e){ toast(e.message,true); }); };
+  if (m.q('#pd-term')) m.q('#pd-term').onclick=function(){ m.close(); termModal(x.id, x.name, /بدون/.test(x.kind)?'فصل لسبب من أسباب المادة 80':'فصل وفق لائحة تنظيم العمل'); };
+  if (m.q('#pd-dec')) m.q('#pd-dec').onclick=function(){
+    var opts=[]; (v?v.pens:[x.sugg]).concat(['إنذار كتابي']).forEach(function(p){ if (p && opts.indexOf(p)<0) opts.push(p); });
+    var mm=modal('توقيع الجزاء — '+x.name,'<p class="note" style="margin-top:0">الجزاء المقرر للمرة '+x.n+': <b>'+esc(x.sugg)+'</b>. يجوز استبداله بجزاء أخف (المادة 43).</p><div class="field"><label>الجزاء</label><select class="inp" id="dc-p">'+opts.map(function(p){ return '<option'+(p===x.sugg?' selected':'')+'>'+esc(p)+'</option>'; }).join('')+'</select></div>'+
+      (x.reply?'':'<label class="row" style="gap:8px"><input type="checkbox" id="dc-nr"> امتنع الموظف عن تقديم إفادته أو تعذّر ذلك (مطلوب للجزاء الذي يزيد على غرامة أجر يوم — المادة 47)</label>')+
+      '<div class="field mt"><label>ملاحظات / خلاصة التحقيق</label><textarea class="inp" id="dc-note"></textarea></div><p class="note">الغرامة لا تزيد على أجر 5 أيام للمخالفة الواحدة، وتُخصم من المسير بحد أقصى أجر 5 أيام في الشهر (المادة 46).</p>','<button class="btn primary" id="dc-ok2">توقيع وإبلاغ الموظف</button>','sm');
+    mm.q('#dc-ok2').onclick=function(){ var b=this; busy(b,true); call('penDecide',{no:x.no,pen:mm.q('#dc-p').value,noReply:mm.q('#dc-nr')?mm.q('#dc-nr').checked:false,note:mm.q('#dc-note').value}).then(function(r){ mm.close(); m.close(); toast('✅ وُقّع الجزاء'+(r.amt?' — غرامة '+money(r.amt)+' ريال':'')); go('pens'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+  };
+  if (m.q('#pd-gr')) m.q('#pd-gr').onclick=function(){
+    var mm=modal('البت في التظلم — '+x.name,'<div class="field"><label>النتيجة</label><select class="inp" id="gr-r"><option>رفض التظلم</option><option>تخفيف الجزاء</option><option>إلغاء الجزاء</option></select></div><div class="field" id="gr-pw"><label>الجزاء بعد التخفيف</label><select class="inp" id="gr-p">'+((v?v.pens:[]).concat(['إنذار كتابي'])).filter(function(p,i,a){return p&&a.indexOf(p)===i;}).map(function(p){return '<option>'+esc(p)+'</option>';}).join('')+'</select></div><div class="field"><label>الرد</label><textarea class="inp" id="gr-t"></textarea></div><p class="note">يُبت في التظلم خلال خمسة أيام عمل من تقديمه (المادة 54). إلغاء الجزاء يوقف الخصومات المتبقية، وأي مبلغ خُصم يُعاد يدوياً.</p>','<button class="btn primary" id="gr-ok">حفظ</button>','sm');
+    mm.q('#gr-ok').onclick=function(){ var b=this; busy(b,true); call('penGrResp',{no:x.no,result:mm.q('#gr-r').value,pen:mm.q('#gr-p').value,resp:mm.q('#gr-t').value}).then(function(){ mm.close(); m.close(); toast('✅ سُجلت نتيجة التظلم'); go('pens'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+  };
+}
+function penLetter(x, type){
+  var co=(S.cfg&&S.cfg.company)||$('tp-co').textContent||'';
+  var body=type==='notice'
+    ? '<h2 style="text-align:center">إشعار بمخالفة وطلب إفادة</h2><p>السيد/ة: <b>'+esc(x.name)+'</b> — رقم الإقامة / الهوية: '+esc(x.id)+'</p><p>نحيطكم علماً بأنه نُسبت إليكم المخالفة التالية بتاريخ <b>'+esc(x.date)+'</b>:</p><p style="border:1px solid #999;padding:10px"><b>'+esc(x.viol)+'</b>'+(x.det?'<br>'+esc(x.det):'')+'</p><p>والجزاء المقرر لها وفق لائحة تنظيم العمل المعتمدة (المرة '+x.n+'): <b>'+esc(x.sugg)+'</b>.</p><p>وعليه نأمل تقديم إفادتكم ودفاعكم كتابياً، وذلك وفقاً للمادة (47) من لائحة تنظيم العمل.</p><br><p>إفادة العامل: ..............................................................................................................</p><p>..........................................................................................................................</p>'
+    : '<h2 style="text-align:center">قرار توقيع جزاء</h2><p>السيد/ة: <b>'+esc(x.name)+'</b> — رقم الإقامة / الهوية: '+esc(x.id)+'</p><p>بالإشارة إلى المخالفة رقم '+esc(x.no)+' المرتكبة بتاريخ <b>'+esc(x.date)+'</b>:</p><p style="border:1px solid #999;padding:10px"><b>'+esc(x.viol)+'</b></p><p>'+(x.reply?'وبعد الاطلاع على إفادتكم والتحقيق فيها، ':'')+'تقرر توقيع الجزاء التالي: <b>'+esc(x.pen)+'</b>'+(x.amt?' بمبلغ '+money(x.amt)+' ريال يُحسم من الأجر':'')+'.</p><p>ونلفت انتباهكم إلى أن تكرار المخالفة سيعرضكم إلى الجزاء الأشد وفق اللائحة. ويحق لكم التظلم خلال ثلاثة أيام عمل من تاريخ العلم بهذا القرار (المادة 54).</p>';
+  var m=modal(type==='notice'?'إشعار المخالفة':'قرار الجزاء','<div class="eos-doc" id="print-area"><div class="row between"><b>'+esc(co)+'</b><span>التاريخ: '+todayStr()+' · المرجع: '+esc(x.no)+'</span></div><hr>'+body+'<br><div class="row between" style="margin-top:40px"><div>توقيع العامل بالعلم:<br><br>.......................</div><div>الموارد البشرية:<br><br>.......................</div></div></div>','<button class="btn primary" id="pl-p">🖨️ طباعة / حفظ PDF</button>','lg');
+  m.q('#pl-p').onclick=function(){ window.print(); };
+}
+function myPensCard(list){
+  if (!list||!list.length) return '';
+  return '<div class="card mt"><h3>⚖️ المخالفات</h3><div class="list">'+list.map(function(x,i){
+    return '<div class="item" style="flex-wrap:wrap"><div class="av">⚖️</div><div class="main"><b>'+esc(x.viol)+'</b><span>'+esc(x.date)+' · المرة '+x.n+' · '+esc(x.st)+(x.st==='موقّعة'?' · الجزاء: '+esc(x.pen)+(x.amt?' ('+money(x.amt)+' ريال)':''):'')+'</span></div>'+
+      (x.st==='بانتظار إفادة الموظف'?'<button class="btn sm primary" data-mpr="'+i+'">تقديم إفادتي</button>':x.canGrieve?'<button class="btn sm" data-mpg="'+i+'">تظلم</button>':'')+'</div>'; }).join('')+'</div></div>';
+}
+function bindMyPens(el, list){
+  el.querySelectorAll('[data-mpr]').forEach(function(b){ b.onclick=function(){ var x=list[+b.dataset.mpr];
+    var m=modal('إفادتي — '+x.no,'<p style="margin-top:0"><b>'+esc(x.viol)+'</b><br><span class="note">'+esc(x.date)+(x.det?' — '+esc(x.det):'')+'</span></p><p class="note">الجزاء المقرر حسب اللائحة: <b>'+esc(x.pen)+'</b></p><div class="field"><label>إفادتك ودفاعك</label><textarea class="inp" id="mr-t" rows="5"></textarea></div>','<button class="btn primary" id="mr-ok">إرسال</button>','sm');
+    m.q('#mr-ok').onclick=function(){ var bb=this; busy(bb,true); call('penReply',{no:x.no,text:m.q('#mr-t').value}).then(function(){ m.close(); toast('✅ أُرسلت إفادتك إلى الموارد البشرية'); go('me'); }).catch(function(e){ busy(bb,false); toast(e.message,true); }); }; }; });
+  el.querySelectorAll('[data-mpg]').forEach(function(b){ b.onclick=function(){ var x=list[+b.dataset.mpg];
+    var m=modal('تظلم من جزاء — '+x.no,'<p style="margin-top:0">'+esc(x.viol)+'<br><b>الجزاء: '+esc(x.pen)+'</b></p><div class="field"><label>أسباب التظلم</label><textarea class="inp" id="mg-t" rows="5"></textarea></div><p class="note">يُقدَّم التظلم خلال ثلاثة أيام عمل من تاريخ العلم بالقرار، ويُبت فيه خلال خمسة أيام عمل (المادة 54).</p>','<button class="btn primary" id="mg-ok">إرسال التظلم</button>','sm');
+    m.q('#mg-ok').onclick=function(){ var bb=this; busy(bb,true); call('penGrievance',{no:x.no,text:m.q('#mg-t').value}).then(function(){ m.close(); toast('✅ أُرسل التظلم'); go('me'); }).catch(function(e){ busy(bb,false); toast(e.message,true); }); }; }; });
 }
 
 function termModal(id, name, reason, end){
