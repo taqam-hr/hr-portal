@@ -673,7 +673,7 @@ function vEmps(el){
     if ($('e-automgr')) $('e-automgr').onclick=function(){
       var b=this; busy(b,true);
       call('autoManagers').then(function(r){ busy(b,false);
-        modal('🔗 مطابقة المديرين المباشرين','<p>رُبط <b>'+r.done.length+'</b> موظف بمديره تلقائياً من عمود «المدير المباشر» في الجدول.</p>'+(r.done.length?'<p class="note">'+r.done.map(esc).join('<br>')+'</p>':'')+
+        modal('🔗 مطابقة المديرين المباشرين','<p>رُبط <b>'+r.done.length+'</b> موظف بمديره تلقائياً من عمود «المدير المباشر» في الجدول.</p>'+(r.evMoved?'<p class="note">⭐ نُقل '+r.evMoved+' تقييم أداء مفتوح إلى المديرين المباشرين.</p>':'')+(r.done.length?'<p class="note">'+r.done.map(esc).join('<br>')+'</p>':'')+
           (r.amb.length?'<p><b>يلزم تحديدهم يدوياً</b> (الاسم يطابق أكثر من موظف):</p><p class="note">'+r.amb.map(esc).join('<br>')+'</p>':'')+(r.none.length?'<p><b>لم يُعثر على المدير</b> (غير مسجل كموظف):</p><p class="note">'+r.none.map(esc).join('<br>')+'</p>':'')+
           '<p class="note">يمكن تعديل أي منهم من ملف الموظف ← «المدير المباشر».</p>','','sm');
       }).catch(function(e){ busy(b,false); toast(e.message,true); });
