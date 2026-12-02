@@ -393,7 +393,7 @@ function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMon
 
 var ST_CLS = {'منتهي':'b-red','خلال 30 يوم':'b-orange','خلال 60 يوم':'b-amber','خلال 90 يوم':'b-yellow','ساري':'b-green','لا يوجد تاريخ':'b-gray','خطأ في البيانات':'b-purple',
   'قيد المراجعة':'b-amber','بانتظار المدير':'b-blue','معتمدة':'b-green','مرفوضة':'b-red','ملغاة':'b-gray',
-  'حاضر':'b-green','انصرف':'b-blue','غائب':'b-red','إجازة':'b-purple','لم يسجل بعد':'b-gray','عطلة أسبوعية':'b-gray','نعم':'b-green','خارج النطاق':'b-red','غير محدد':'b-gray','يدوي':'b-amber'};
+  'حاضر':'b-green','انصرف':'b-blue','غائب':'b-red','إجازة':'b-purple','لم يسجل بعد':'b-gray','عطلة أسبوعية':'b-gray','نعم':'b-green','خارج النطاق':'b-red','غير محدد':'b-gray','يدوي':'b-amber','مأمورية':'b-blue','تم الإنجاز':'b-green','عطلة':'b-gray','إجازة رسمية':'b-gray'};
 function badge(st){ return '<span class="b '+(ST_CLS[st]||'b-blue')+'">'+esc(st)+'</span>'; }
 function daysTxt(d){ if (d===null||d===undefined||d==='') return '—'; return d<0 ? ('متأخر '+Math.abs(d)+' يوم') : (d+' يوم'); }
 
@@ -489,7 +489,12 @@ var VIEWS = {
   loans: { t:'السلف', staff:true, fn: vLoans },
   assets: { t:'العهد', staff:true, fn: vAssets },
   costs: { t:'تكاليف الموظفين', staff:true, fn: vCosts },
-  pens: { t:'المخالفات والجزاءات', staff:true, fn: vPens }
+  pens: { t:'المخالفات والجزاءات', staff:true, fn: vPens },
+  shifts: { t:'الورديات', staff:true, fn: vShifts },
+  tr: { t:'الاستئذان والإضافي', staff:true, fn: vTr },
+  mytr: { t:'استئذان وإضافي', self:true, fn: vMyTr },
+  sr: { t:'طلبات الخدمة', staff:true, fn: vSr },
+  mysr: { t:'طلبات الخدمة', self:true, fn: vMySr }
 };
 function allowedViews(){
   return Object.keys(VIEWS).filter(function(k){
@@ -523,10 +528,15 @@ var ICONS={
   assets:'<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
   pens:'<path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
   costs:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  shifts:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5h4"/><path d="M3 12h2M19 12h2"/>',
+  tr:'<path d="M6 3h12M6 21h12"/><path d="M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/>',
+  mytr:'<path d="M6 3h12M6 21h12"/><path d="M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/>',
+  sr:'<path d="M4 4h16v16H4z"/><path d="M4 7l8 6 8-6"/>',
+  mysr:'<path d="M4 4h16v16H4z"/><path d="M4 7l8 6 8-6"/>',
   evals:'<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>'
 };
 function ico(k){ return '<svg viewBox="0 0 24 24">'+(ICONS[k]||'')+'</svg>'; }
-var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','docs','assets']],['العمليات اليومية',['reqs','att','lt','pens']],['المالية',['pay','loans','costs','eos']],['الإدارة',['nq','act','set']],['الأداء',['evals']],['حسابي',['me','myatt','team','leave','myreq']]];
+var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','docs','assets']],['العمليات اليومية',['reqs','tr','sr','att','shifts','lt','pens']],['المالية',['pay','loans','costs','eos']],['الإدارة',['nq','act','set']],['الأداء',['evals']],['حسابي',['me','myatt','team','leave','mytr','mysr','myreq']]];
 var NAV_SHORT={dash:'الرئيسية',emps:'الموظفين',reqs:'الطلبات',att:'الحضور',me:'ملفي',myatt:'حضوري',leave:'إجازة',myreq:'طلباتي',team:'فريقي',pay:'الرواتب'};
 function toggleSide(open){ $('side').classList.toggle('open',open); $('scrim').classList.toggle('open',open); }
 function startApp(){
@@ -722,6 +732,7 @@ function openEmp(id){
     var mh=m.q('#mg-hint'); if (mh) mh.onclick=function(){ setMgr(mh.dataset.id); };
     var mc=m.q('#mg-clear'); if (mc) mc.onclick=function(){ if (confirm('إزالة المدير المباشر؟')) setMgr(''); };
     var tm=m.q('#emp-term'); if (tm) tm.onclick=function(){ m.close(); termModal(id, p.emp.name); };
+    var arc=m.q('#emp-arc'); if (arc) empArchiveBox(arc, id);
     if (isStaff()) call('empFinance',{id:id}).then(function(f){ var box=document.createElement('div'); box.innerHTML=empFinanceHtml(f,id); var anchor=m.q('#emp-fin'); if (anchor) anchor.appendChild(box); else m.q('.md-b').appendChild(box);
       var fa=m.q('#fa-add'); if (fa) fa.onclick=function(){ m.close(); assetAddModal(id, p.emp.name); };
       var fc=m.q('#fc-add'); if (fc) fc.onclick=function(){ m.close(); costAddModal(id, p.emp.name, function(){ openEmp(id); }); };
@@ -751,8 +762,11 @@ function profileHtml(p, self){
       (p.manager?'<div>👔 <b>'+esc(p.manager.name)+'</b></div>':'<div class="note">لم يُحدد مدير مباشر'+(p.mgrHint&&p.mgrHint.from?' — المكتوب في الجدول «'+esc(p.mgrHint.from)+'»':'')+'</div>')+
       (isHR()?'<div class="row mt-s">'+empSelect('mg-sel')+(p.mgrHint&&p.mgrHint.id?'<button class="btn sm" id="mg-hint" data-id="'+esc(p.mgrHint.id)+'">اعتماد المقترح: '+esc(p.mgrHint.name)+'</button>':'')+'<button class="btn sm primary" id="mg-save" data-id="'+esc(e.id)+'">حفظ</button>'+(p.manager?'<button class="btn sm danger" id="mg-clear" data-id="'+esc(e.id)+'">إزالة</button>':'')+'</div><p class="note" style="margin-bottom:0">سيطّلع المدير على طلبات هذا الموظف وإجازاته وحضوره من تبويب «فريقي»، ويوافق على الطلبات قبل HR.</p>':'')+'</div>';
   }
+  if (p.shifts) h+='<div class="sec-t">الدوام والورديات</div><div class="card" style="padding:12px 16px"><div>🕘 دوام اليوم: <b>'+esc(p.shifts.today||'—')+'</b>'+(p.shifts.src==='default'?' <span class="note">(الدوام الافتراضي)</span>':'')+'</div>'+
+    (p.shifts.asg&&p.shifts.asg.length?'<div class="mt-s">'+p.shifts.asg.map(function(a){ return '<span class="b b-blue" style="margin:2px">'+esc(a.shift)+(a.from||a.to?' ('+esc(a.from||'…')+' ← '+esc(a.to||'…')+')':'')+'</span>'; }).join('')+'</div>':'')+
+    (!self&&isStaff()?'<p class="note" style="margin-bottom:0">لتعيين أو تغيير الوردية: من شاشة «الورديات»</p>':'')+'</div>';
   h+='<div class="sec-t">المستندات</div>'+docsTableMini(p.docs, !self && isHR());
-  if (!self && isStaff()) h+='<div id="emp-fin"></div>';
+  if (!self && isStaff()) h+='<div id="emp-fin"></div><div id="emp-arc" data-id="'+esc(e.id)+'"></div>';
   if (!self && isHR()) h+='<div class="sec-t">إنهاء الخدمة</div><div class="card row between" style="padding:12px 16px"><span class="note" style="margin:0">ينقل الموظف إلى ورقة المستبعدين، ويسجّل تاريخ الخروج وسببه، ويوقف رمز دخوله.</span><span class="row"><button class="btn sm" id="emp-eos" data-id="'+esc(e.id)+'">🧾 حساب المخالصة</button><button class="btn sm danger" id="emp-term" data-id="'+esc(e.id)+'">⛔ إنهاء الخدمة</button></span></div>';
   var seen={}; function dedupe(list){ return (list||[]).filter(function(kv){ var k=norm(kv[0]).replace(/^(رقمالاقامه|رقمالهويه)$/,'id'); if (seen[k]) return false; seen[k]=1; return true; }); }
   var basic=dedupe(p.basic), resident=dedupe(p.resident), contract=dedupe(p.contract);
@@ -1079,7 +1093,7 @@ function loadLic(){ var c=$('lic-card'); if (!c) return; call('licInfo').then(fu
   var b=$('lic-ok'); if (b) b.onclick=function(){ busy(b,true); call('licSave',{key:$('lic-k').value}).then(function(L2){ toast('✅ فُعّل الترخيص: '+L2.plan); loadLic(); }).catch(function(e){ busy(b,false); toast(e.message,true); }); }; }).catch(function(e){ c.innerHTML='<div class="err">'+esc(e.message)+'</div>'; }); }
 function vSettings(el){
   return call('getSettings').then(function(list){
-    var groups=[['عام',['اسم الشركة','اسم النظام','اللون الرئيسي','بادئة الرقم الوظيفي']],['الرسائل والتجربة',['وضع التجربة','بريد مدير النظام','بريد إشعارات HR']],['الطلبات والدخول',['السماح للموظفين بتقديم طلبات','موافقة الإجازات','مدة الجلسة (ساعات)']],['نطاقات',['مستبعدون من نطاقات']],['الرواتب ونهاية الخدمة',['نسبة التأمينات - النظام القديم %','نسبة التأمينات - النظام الجديد %','الحد الأعلى لأجر التأمينات','خصم الغياب والتأخير من الحضور','ساعات العمل اليومية','أجر نهاية الخدمة','أجر رصيد الإجازات']],['الحضور والانصراف',['تفعيل الحضور والانصراف','بداية الدوام','نهاية الدوام','سماحية التأخير (دقائق)','منع التسجيل خارج النطاق','أقصى دقة مقبولة للموقع (متر)','ربط الموظف بمكان عمله']],['الجزاءات',['أجر احتساب الجزاءات','مدة احتساب تكرار المخالفة (يوم)','الحد الأقصى لخصم الجزاءات شهرياً (أيام)','حصة الشركة في التأمينات - النظام القديم %','حصة الشركة في التأمينات - النظام الجديد %','الأخطار المهنية لغير السعوديين %','احتساب مخصص نهاية الخدمة في التكلفة']],['تقييم الأداء',['تفعيل تقييم الأداء','مدة فترة التجربة (يوم)','تنبيه تقييم التجربة قبل (يوم)','تنبيه التقييم السنوي قبل (يوم)','تذكير المقيّم كل (يوم)','يُعد التقييم متأخراً بعد (يوم)']]];
+    var groups=[['عام',['اسم الشركة','اسم النظام','اللون الرئيسي','بادئة الرقم الوظيفي']],['الرسائل والتجربة',['وضع التجربة','بريد مدير النظام','بريد إشعارات HR']],['الطلبات والدخول',['السماح للموظفين بتقديم طلبات','موافقة الإجازات','مدة الجلسة (ساعات)']],['نطاقات',['مستبعدون من نطاقات']],['الرواتب ونهاية الخدمة',['نسبة التأمينات - النظام القديم %','نسبة التأمينات - النظام الجديد %','الحد الأعلى لأجر التأمينات','خصم الغياب والتأخير من الحضور','ساعات العمل اليومية','أجر نهاية الخدمة','أجر رصيد الإجازات']],['الحضور والانصراف',['تفعيل الحضور والانصراف','بداية الدوام','نهاية الدوام','سماحية التأخير (دقائق)','منع التسجيل خارج النطاق','أقصى دقة مقبولة للموقع (متر)','ربط الموظف بمكان عمله']],['الاستئذان والمأموريات والإضافي',['تفعيل الاستئذان','رصيد الاستئذان الشهري (ساعات)','تفعيل المأموريات','تفعيل العمل الإضافي','أيام الشهر لحساب أجر الساعة','خصم التأخير']],['طلبات الخدمة',['تفعيل طلبات الخدمة','طلبات الخدمة تمر على المدير المباشر']],['الجزاءات',['أجر احتساب الجزاءات','مدة احتساب تكرار المخالفة (يوم)','الحد الأقصى لخصم الجزاءات شهرياً (أيام)','حصة الشركة في التأمينات - النظام القديم %','حصة الشركة في التأمينات - النظام الجديد %','الأخطار المهنية لغير السعوديين %','احتساب مخصص نهاية الخدمة في التكلفة']],['تقييم الأداء',['تفعيل تقييم الأداء','مدة فترة التجربة (يوم)','تنبيه تقييم التجربة قبل (يوم)','تنبيه التقييم السنوي قبل (يوم)','تذكير المقيّم كل (يوم)','يُعد التقييم متأخراً بعد (يوم)']]];
     var used={}, h='<h2 class="pg">الإعدادات</h2><p class="pg-sub">تُحفظ التغييرات في ورقة «⚙️ إعدادات النظام» وتُطبَّق فوراً</p><div id="st-err"></div>';
     function field(it){
       used[it.k]=1; var id='set-'+Object.keys(used).length, inp;
@@ -1143,6 +1157,10 @@ function vTeam(el){
     h+='<div class="card"><h3>طلبات بانتظار موافقتك ('+d.pending.length+')</h3>'+(d.pending.length?'<div class="list">'+d.pending.map(function(r){
       return '<div class="item" style="flex-wrap:wrap"><div class="av">'+esc(initials(r.name))+'</div><div class="main"><b>'+esc(r.name)+'</b><span>'+esc(r.type)+' · '+esc(r.start)+' ← العودة '+esc(r.ret)+' · '+esc(r.days)+' يوم · رصيده '+num(r.bal)+'</span>'+(r.note?'<span><br>'+esc(r.note)+'</span>':'')+'</div><div class="row" style="width:100%;justify-content:flex-end"><button class="btn sm ok" data-mok="'+esc(r.no)+'">✓ موافقة</button><button class="btn sm danger" data-mno="'+esc(r.no)+'">✕ رفض</button></div></div>';
     }).join('')+'</div>':'<div class="empty">لا توجد طلبات بانتظارك 👌</div>')+'</div>';
+    if (d.tr && d.tr.length) h+='<div class="card mt"><h3>استئذان ومأموريات وعمل إضافي بانتظار موافقتك ('+d.tr.length+')</h3><div class="list">'+d.tr.map(function(r){
+      return '<div class="item" style="flex-wrap:wrap"><div class="av">'+(TR_ICON[r.type]||'•')+'</div><div class="main"><b>'+esc(r.name)+'</b> <span class="note">'+esc(r.type)+' · '+esc(r.no)+'</span><span>'+trWhen(r)+(r.place?' · '+esc(r.place):'')+'</span><span>'+esc(r.why)+'</span>'+(r.type==='استئذان'&&r.used!==undefined?'<span class="note">المستخدم من رصيده هذا الشهر: '+num(r.used)+' من '+num(d.trQuota)+' ساعة</span>':'')+'</div><div class="row" style="width:100%;justify-content:flex-end"><button class="btn sm ok" data-tmok="'+esc(r.no)+'">✓ موافقة</button><button class="btn sm danger" data-tmno="'+esc(r.no)+'">✕ رفض</button></div></div>';
+    }).join('')+'</div></div>';
+    if (d.sr && d.sr.length) h+='<div class="card mt"><h3>طلبات خدمة بانتظار موافقتك ('+d.sr.length+')</h3><div class="list">'+d.sr.map(function(r){ return srCard(r,'<button class="btn sm ok" data-smok="'+esc(r.no)+'">✓ موافقة</button><button class="btn sm danger" data-smno="'+esc(r.no)+'">✕ رفض</button>'); }).join('')+'</div></div>';
     if (d.att) h+='<div class="card mt"><h3>حضور الفريق اليوم</h3>'+table(['الموظف','الحالة','الدخول','الخروج','التأخير'], d.att.map(function(x){ return [x.name, x.st+(x.leave?' ('+x.leave+')':''), x.inT||'—', x.outT||'—', x.late?x.late+' د':'—']; }))+'</div>';
     h+='<div class="card mt"><h3>الفريق</h3>'+table(['الموظف','المهنة','مكان العمل','رصيد الإجازة'], d.members.map(function(x){ return [x.name,x.job,x.site,x.bal===undefined?'—':x.bal]; }))+'</div>';
     h+='<div class="card mt"><h3>آخر الطلبات</h3>'+table(['رقم','الموظف','النوع','من','العودة','الحالة'], d.history.map(function(r){ return [r.no,r.name,r.type,r.start,r.ret,r.st]; }), {empty:'لا يوجد'})+'</div>';
@@ -1150,6 +1168,10 @@ function vTeam(el){
     el.querySelectorAll('[data-evf]').forEach(function(b){ b.onclick=function(){ evFormModal(b.dataset.evf); }; });
     el.querySelectorAll('[data-mok]').forEach(function(b){ b.onclick=function(){ mgrDecide(b.dataset.mok,true); }; });
     el.querySelectorAll('[data-mno]').forEach(function(b){ b.onclick=function(){ mgrDecide(b.dataset.mno,false); }; });
+    el.querySelectorAll('[data-smok]').forEach(function(b){ b.onclick=function(){ srMgrDecide(b.dataset.smok,true); }; });
+    el.querySelectorAll('[data-smno]').forEach(function(b){ b.onclick=function(){ srMgrDecide(b.dataset.smno,false); }; });
+    el.querySelectorAll('[data-tmok]').forEach(function(b){ b.onclick=function(){ trMgrDecide(b.dataset.tmok,true); }; });
+    el.querySelectorAll('[data-tmno]').forEach(function(b){ b.onclick=function(){ trMgrDecide(b.dataset.tmno,false); }; });
   });
 }
 function mgrDecide(no, ok){
@@ -1274,14 +1296,14 @@ function vMyAtt(el){
   return call('attStatus').then(function(st){
     if (!st.on) { el.innerHTML='<div class="empty">خدمة الحضور والانصراف غير مفعّلة.</div>'; return; }
     var open=st.open;
-    var h='<h2 class="pg">الحضور والانصراف</h2><p class="pg-sub">بداية الدوام '+esc(st.start)+' · سماحية '+esc(st.grace)+' دقيقة</p>';
+    var h='<h2 class="pg">الحضور والانصراف</h2><p class="pg-sub">'+(st.shift?'دوام اليوم: '+esc(st.shift):'بداية الدوام '+esc(st.start)+' · سماحية '+esc(st.grace)+' دقيقة')+' · <button class="link" data-go="mytr">استئذان / مأمورية / عمل إضافي</button></p>';
     h+='<div class="card center" style="max-width:520px;margin:0 auto"><div class="clock" id="ma-clock">--:--:--</div><div class="note" id="ma-date"></div>'+
       '<div class="mt" style="margin-bottom:16px">'+(open?('<span class="b b-green">مسجل دخول من '+esc(open.inT.slice(11,16))+'</span><div class="note mt-s">الموقع: '+esc(open.inSite)+'</div>'):(st.doneToday?'<span class="b b-blue">انصرفت اليوم</span>':'<span class="b b-gray">لم تسجّل الدخول اليوم بعد</span>'))+'</div>'+
       '<button class="punch'+(open?' out':'')+'" id="ma-btn">'+(open?'تسجيل انصراف':'تسجيل دخول')+'</button>'+
       '<div id="ma-msg" class="mt"></div>'+
       '<p class="note mt">'+(st.sites.length?('مواقع العمل المسموحة: '+st.sites.map(esc).join('، ')):'لا توجد مواقع عمل محددة بعد — سيُسجَّل موقعك فقط.')+'<br>سيُسجَّل الوقت من الخادم مع موقعك الحالي.</p></div>';
     h+='<div class="card mt"><h3>سجل الشهر الحالي</h3>'+table(['التاريخ','الدخول','الخروج','الساعات','التأخير (د)','النطاق'], st.month.map(function(r){ return [r.date, r.inT.slice(11,16), r.outT?r.outT.slice(11,16):'—', r.hours===''?'—':r.hours, r.late||0, r.inOk]; }), {empty:'لا توجد تسجيلات هذا الشهر بعد'})+'</div>';
-    el.innerHTML=h;
+    el.innerHTML=h; bindCommon(el);
     function tick(){ var c=$('ma-clock'); if (!c) { clearInterval(S._clk); return; } var d=new Date(); c.textContent=d.toLocaleTimeString('en-GB'); $('ma-date').textContent=d.toLocaleDateString('ar-EG',{weekday:'long',year:'numeric',month:'long',day:'numeric'}); }
     clearInterval(S._clk); S._clk=setInterval(tick,1000); tick();
     $('ma-btn').onclick=function(){
@@ -1301,7 +1323,7 @@ function vMyAtt(el){
         var okm=modal(r.type==='in'?'تم تسجيل الدخول':'تم تسجيل الانصراف','<div class="center"><div style="font-size:56px;line-height:1">✅</div><div class="clock" style="font-size:40px;margin-top:8px">'+esc(r.time)+'</div>'+
           '<p style="margin:8px 0">'+(r.type==='in'?'تم تسجيل دخولك':'تم تسجيل انصرافك')+' — <b>'+esc(r.site)+'</b></p>'+
           (r.ok==='خارج النطاق'?'<p><span class="b b-red">خارج النطاق ('+esc(r.dist)+' متر)</span></p>':(r.dist!==null&&r.dist!==undefined?'<p class="note">على بعد '+esc(r.dist)+' متر من الموقع</p>':''))+
-          (r.late?'<p><span class="b b-orange">متأخر '+r.late+' دقيقة</span></p>':'')+(r.hours!==undefined?'<p class="note">ساعات العمل: <b>'+esc(r.hours)+'</b></p>':'')+'</div>','<button class="btn primary block" id="ok-c">تمام</button>','sm');
+          (r.late?'<p><span class="b b-orange">متأخر '+r.late+' دقيقة</span></p>':'')+(r.early?'<p><span class="b b-orange">انصراف مبكر '+r.early+' دقيقة</span></p><p class="note">لو كان عندك إذن، قدّم طلب استئذان من «استئذان وإضافي».</p>':'')+(r.hours!==undefined?'<p class="note">ساعات العمل: <b>'+esc(r.hours)+'</b></p>':'')+'</div>','<button class="btn primary block" id="ok-c">تمام</button>','sm');
         okm.q('#ok-c').onclick=okm.close;
         go('myatt');
       }).catch(function(e){ b.disabled=false; b.textContent=open?'تسجيل انصراف':'تسجيل دخول'; msg.innerHTML='<div class="err" style="text-align:right">'+esc(e.message)+'</div>'; });
@@ -1325,11 +1347,12 @@ function attDayView(el, date){
     L.forEach(function(x){ c[x.st]=(c[x.st]||0)+1; });
     var present=(c['حاضر']||0)+(c['انصرف']||0), late=L.filter(function(x){return x.late>0;}).length, out=L.filter(function(x){return x.inOk==='خارج النطاق'||x.outOk==='خارج النطاق';}).length;
     var sitesN={}; L.forEach(function(x){ if (x.site) sitesN[x.site]=1; });
-    var h='<div class="row"><input type="date" class="inp" id="ad-d" value="'+esc(d.date)+'" style="width:auto"><button class="btn sm" id="ad-today">اليوم</button>'+(d.off?'<span class="b b-gray">'+esc(d.off)+'</span>':'')+'<span class="note">بداية الدوام '+esc(d.start)+' + '+esc(d.grace)+' د سماحية</span></div>';
+    var h='<div class="row"><input type="date" class="inp" id="ad-d" value="'+esc(d.date)+'" style="width:auto"><button class="btn sm" id="ad-today">اليوم</button>'+(d.off?'<span class="b b-gray">'+esc(d.off)+'</span>':'')+'<span class="note">الدوام الافتراضي '+esc(d.start)+' + '+esc(d.grace)+' د سماحية · لكل موظف ورديته من <button class="link" data-go="shifts">الورديات</button></span></div>';
     h+='<div class="grid g-kpi mt">'+kpi('حاضرون',present,'من '+L.length+' موظف',null,'var(--green)')+kpi('متأخرين',late,'بعد السماحية',null,late?'var(--orange)':'')+kpi('غياب',c['غائب']||0,'بدون إجازة',null,(c['غائب']||0)?'var(--red)':'')+kpi('في إجازة',c['إجازة']||0,'معتمدة',null)+kpi('خارج النطاق',out,'تسجيلات',null,out?'var(--red)':'')+kpi('لم يسجل بعد',c['لم يسجل بعد']||0,'',null)+'</div>';
     h+='<div class="card mt"><h3>الخريطة</h3><div class="map" id="ad-map"></div><p class="note" style="margin-bottom:0">🟢 داخل النطاق · 🔴 خارج النطاق · الدوائر = مواقع العمل</p></div>';
     h+='<div class="card mt"><div class="row"><input class="inp grow" id="ad-q" placeholder="بحث بالاسم..." style="max-width:260px"><select class="inp" id="ad-s" style="width:auto"><option value="">كل الحالات</option><option>حاضر</option><option>انصرف</option><option>غائب</option><option>إجازة</option><option>لم يسجل بعد</option><option value="late">متأخر</option><option value="out">خارج النطاق</option></select><select class="inp" id="ad-site" style="width:auto"><option value="">كل أماكن العمل</option>'+Object.keys(sitesN).sort().map(function(x){return '<option>'+esc(x)+'</option>';}).join('')+'</select>'+(isHR()?'<button class="btn sm" id="ad-add">+ حضور يدوي</button>':'')+'</div><div class="mt" id="ad-tbl"></div></div>';
     el.innerHTML=h;
+    bindCommon(el.querySelector('.row'));
     drawMap($('ad-map'), d.sites, L.filter(function(x){return x.inLL;}).map(function(x){ return {ll:x.inLL, ok:x.inOk, label:x.name+' — '+x.inT}; }));
     function draw(){
       var q=norm($('ad-q').value), f=$('ad-s').value, si=$('ad-site').value;
@@ -1341,8 +1364,8 @@ function attDayView(el, date){
       });
       var order={'غائب':0,'حاضر':1,'انصرف':2,'لم يسجل بعد':3,'إجازة':4};
       R.sort(function(a,b){ return ((order[a.st]===undefined?5:order[a.st])-(order[b.st]===undefined?5:order[b.st])) || String(a.name).localeCompare(b.name,'ar'); });
-      $('ad-tbl').innerHTML=R.length?'<div class="tbl-wrap" style="max-height:600px"><table><thead><tr><th>الموظف</th><th>مكان العمل</th><th>الحالة</th><th>الدخول</th><th>الخروج</th><th>الساعات</th><th>التأخير</th><th>نطاق الدخول</th><th>الموقع</th>'+(isHR()?'<th></th>':'')+'</tr></thead><tbody>'+
-        R.map(function(x){ return '<tr><td><a href="#" data-emp="'+esc(x.id)+'">'+esc(x.name)+'</a></td><td>'+esc(x.site)+'</td><td>'+badge(x.st)+(x.leave?' <span class="note">'+esc(x.leave)+'</span>':'')+'</td><td class="num">'+esc(x.inT||'—')+'</td><td class="num">'+esc(x.outT||'—')+'</td><td class="num">'+(x.hours||'—')+'</td><td>'+(x.late?'<span class="b b-orange">'+x.late+' د</span>':'—')+'</td><td>'+(x.inOk?badge(x.inOk)+(x.inDist!==''&&x.inDist!==undefined?' <span class="note">'+esc(x.inDist)+'م</span>':''):'—')+'</td><td>'+mapLink(x.inLL)+'</td>'+
+      $('ad-tbl').innerHTML=R.length?'<div class="tbl-wrap" style="max-height:600px"><table><thead><tr><th>الموظف</th><th>مكان العمل</th><th>الحالة</th><th>الدخول</th><th>الخروج</th><th>الدوام</th><th>الساعات</th><th>التأخير</th><th>انصراف مبكر</th><th>نطاق الدخول</th><th>الموقع</th>'+(isHR()?'<th></th>':'')+'</tr></thead><tbody>'+
+        R.map(function(x){ return '<tr><td><a href="#" data-emp="'+esc(x.id)+'">'+esc(x.name)+'</a></td><td>'+esc(x.site)+'</td><td>'+badge(x.st)+(x.leave?' <span class="note">'+esc(x.leave)+'</span>':'')+'</td><td class="num">'+esc(x.inT||'—')+'</td><td class="num">'+esc(x.outT||'—')+'</td><td class="note">'+esc(x.shift||'')+'</td><td class="num">'+(x.hours||'—')+'</td><td>'+(x.late?'<span class="b b-orange">'+x.late+' د</span>':'—')+'</td><td>'+(x.early?'<span class="b b-orange">'+x.early+' د</span>':'—')+'</td><td>'+(x.inOk?badge(x.inOk)+(x.inDist!==''&&x.inDist!==undefined?' <span class="note">'+esc(x.inDist)+'م</span>':''):'—')+'</td><td>'+mapLink(x.inLL)+'</td>'+
           (isHR()?'<td><button class="btn sm" data-fix="'+esc(x.id)+'">تعديل</button></td>':'')+'</tr>'; }).join('')+'</tbody></table></div>':'<div class="empty">لا توجد نتائج</div>';
       bindCommon($('ad-tbl'));
       $('ad-tbl').querySelectorAll('[data-fix]').forEach(function(b){ b.onclick=function(){ attFixForm(L.filter(function(x){return x.id===b.dataset.fix;})[0], d.date, el); }; });
@@ -1376,11 +1399,25 @@ function attMonthView(el, month){
   var m0=month||S._attMonth||todayStr().slice(0,7);
   return call('attMonth',{month:m0}).then(function(d){
     S._attMonth=d.month; S._attMonthData=d;
-    var hdr=['الموظف','مكان العمل','أيام الحضور','أيام التأخير','دقائق التأخير','الساعات','إجازة','غياب','خارج النطاق','بدون انصراف'];
-    el.innerHTML='<div class="row"><input type="month" class="inp" id="am-m" value="'+esc(d.month)+'" style="width:auto"><span class="note">أيام العمل حتى اليوم: <b>'+d.workDays+'</b>'+(d.since?' (يُحتسب الغياب من أول يوم لتشغيل النظام '+esc(d.since)+')':'')+'</span><span class="grow"></span><button class="btn sm" id="am-csv">⬇️ تنزيل CSV</button><button class="btn sm" id="am-raw">⬇️ التفاصيل CSV</button>'+(isHR()?'<button class="btn sm" id="am-sheet">📄 حفظ كورقة</button>':'')+'</div>'+
-      '<div class="mt">'+table(hdr, d.list.map(function(x){ return [x.name,x.site,x.present,x.lateDays,x.lateMin,x.hours,x.leave,x.absent,x.outRange,x.open]; }), {max:640})+'</div>';
+    var hr=isHR(), lateHdr=d.lateMode==='auto'?'خصم التأخير (تلقائي)':'خصم التأخير المعتمد';
+    var hdr=['الموظف','مكان العمل','أيام الحضور','أيام التأخير','دقائق التأخير',lateHdr,'انصراف مبكر (د)','ساعات زائدة','استئذان (د)','مأمورية','الساعات','إجازة','غياب','خارج النطاق','بدون انصراف'];
+    function lateCell(x){
+      var v=x.lateApproved!==null&&x.lateApproved!==undefined?'<span class="b b-green">'+num(x.lateApproved)+' د</span>':(d.lateMode==='auto'&&x.lateMin?'<span class="note">'+num(x.lateMin)+' د</span>':'<span class="note">—</span>');
+      return v+(hr&&(x.lateMin||x.lateApproved!==null)&&!d.locked?' <button class="btn sm" data-la="'+esc(x.id)+'">'+(x.lateApproved!==null?'تعديل':'اعتماد')+'</button>':'');
+    }
+    var pendLate=d.list.filter(function(x){ return x.lateMin>0 && x.lateApproved===null; }).length;
+    var h='<div class="row"><input type="month" class="inp" id="am-m" value="'+esc(d.month)+'" style="width:auto"><span class="note">أيام العمل حتى اليوم: <b>'+d.workDays+'</b>'+(d.since?' (يُحتسب الغياب من أول يوم لتشغيل النظام '+esc(d.since)+')':'')+'</span><span class="grow"></span><button class="btn sm" id="am-csv">⬇️ تنزيل CSV</button><button class="btn sm" id="am-raw">⬇️ التفاصيل CSV</button>'+(hr?'<button class="btn sm" id="am-sheet">📄 حفظ كورقة</button>':'')+'</div>';
+    if (d.locked) h+='<div class="banner mt">🔒 مسير هذا الشهر مقفل، فلا يمكن تعديل اعتماد خصم التأخير.</div>';
+    else if (d.lateMode!=='auto' && pendLate) h+='<div class="banner mt">⏳ '+pendLate+' موظف لديهم دقائق تأخير لم تُعتمد بعد. لا يُخصم التأخير من المسير إلا بعد اعتمادك (حسب الإعدادات).</div>';
+    h+='<div class="tbl-wrap mt" style="max-height:640px"><table><thead><tr>'+hdr.map(function(x){return '<th>'+esc(x)+'</th>';}).join('')+'</tr></thead><tbody>'+(d.list.length?d.list.map(function(x){
+      return '<tr><td>'+esc(x.name)+'</td><td>'+esc(x.site)+'</td><td class="num">'+x.present+'</td><td class="num">'+x.lateDays+'</td><td class="num">'+(x.lateMin?'<span class="b b-orange">'+x.lateMin+'</span>':0)+'</td><td>'+lateCell(x)+'</td><td class="num">'+(x.earlyMin||0)+'</td><td class="num">'+num(Math.round((x.extraMin||0)/60*100)/100)+'</td><td class="num">'+(x.permMin||0)+'</td><td class="num">'+(x.mission||0)+'</td><td class="num">'+x.hours+'</td><td class="num">'+x.leave+'</td><td class="num">'+(x.absent?'<span class="b b-red">'+x.absent+'</span>':0)+'</td><td class="num">'+x.outRange+'</td><td class="num">'+x.open+'</td></tr>';
+    }).join(''):'<tr><td colspan="'+hdr.length+'"><div class="empty">لا توجد بيانات</div></td></tr>')+'</tbody></table></div>';
+    h+='<p class="note">التأخير والانصراف المبكر يُحسبان حسب وردية كل موظف بعد خصم الاستئذان المعتمد، ويوم المأمورية المعتمدة يُعدّ حضوراً. «الساعات الزائدة» للاطلاع فقط؛ العمل الإضافي يُصرف بطلب معتمد.</p>';
+    el.innerHTML=h;
     $('am-m').addEventListener('change',function(){ el.innerHTML=spin(); attMonthView(el,this.value); });
-    $('am-csv').onclick=function(){ csv('حضور-'+d.month+'.csv',['رقم الهوية'].concat(hdr), d.list.map(function(x){ return [x.id,x.name,x.site,x.present,x.lateDays,x.lateMin,x.hours,x.leave,x.absent,x.outRange,x.open]; })); };
+    el.querySelectorAll('[data-la]').forEach(function(b){ b.onclick=function(){ lateApproveModal(d.list.filter(function(x){return x.id===b.dataset.la;})[0], d.month, el); }; });
+    function row(x){ return [x.name,x.site,x.present,x.lateDays,x.lateMin,x.lateApproved===null?'':x.lateApproved,x.earlyMin,Math.round((x.extraMin||0)/60*100)/100,x.permMin,x.mission,x.hours,x.leave,x.absent,x.outRange,x.open]; }
+    $('am-csv').onclick=function(){ csv('حضور-'+d.month+'.csv',['رقم الهوية'].concat(hdr), d.list.map(function(x){ return [x.id].concat(row(x)); })); };
     $('am-raw').onclick=function(){ csv('حضور-تفصيلي-'+d.month+'.csv',['التاريخ','رقم الهوية','الاسم','الدخول','موقع الدخول','نطاق الدخول','الخروج','موقع الخروج','نطاق الخروج','الساعات','التأخير','ملاحظات'], d.raw); };
     if ($('am-sheet')) $('am-sheet').onclick=function(){ var b=this; busy(b,true); call('attExport',{month:d.month}).then(function(r){ busy(b,false); toast('✅ حُفظ في ورقة «'+r.sheet+'»'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
   });
@@ -2055,6 +2092,307 @@ function eosDoc(x){
     (x.reason.note?'<p style="color:#b45309;font-size:13px">⚠️ '+esc(x.reason.note)+'</p>':'')+
     '<p style="color:#555;font-size:12.5px">الحساب حسب نظام العمل السعودي (المواد 84، 85، 87، 77، 111). المبالغ تقديرية، ويفضّل مراجعتها مع العقد ولائحة الشركة قبل الاعتماد.</p>'+
     '<div class="sig"><div>توقيع الموظف</div><div>الموارد البشرية</div></div></div>';
+}
+
+/* ============ الورديات ============ */
+var WEEK_AR=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+function vShifts(el){
+  return call('shiftList').then(function(d){
+    var h='<div class="row between"><div><h2 class="pg">الورديات</h2><p class="pg-sub">مواعيد الدوام لكل موظف، ومنها يُحسب التأخير والانصراف المبكر تلقائياً مع البصمة</p></div>'+(isHR()?'<button class="btn primary" id="sf-new">+ وردية جديدة</button>':'')+'</div>';
+    h+='<div class="card"><p class="note" style="margin:0">الموظف الذي ليست له وردية يتبع <b>الدوام الافتراضي</b> في الإعدادات ('+esc(d.def.start)+'–'+esc(d.def.end)+'، سماحية '+d.def.grace+' د). يمكن تعيين أكثر من وردية للموظف (دوام متقطع)، والوردية المؤقتة (بتاريخ) تتقدم على الدائمة. والوردية التي «تطبق على جميع الموظفين» بتاريخ، مثل دوام رمضان، تتقدم على الجميع خلال فترتها.</p></div>';
+    h+='<div class="grid g-2 mt">'+(d.shifts.length?d.shifts.map(function(x){
+      return '<div class="card"><div class="row between"><h3 style="margin:0">'+esc(x.name)+'</h3>'+(x.on?(x.all?'<span class="b b-purple">جميع الموظفين</span>':'<span class="b b-green">'+x.count+' موظف</span>'):'<span class="b b-gray">موقوفة</span>')+'</div>'+
+        '<div class="mt-s" style="font-size:22px;font-weight:700" dir="ltr">'+esc(x.startS)+' – '+esc(x.endS)+'</div>'+
+        '<div class="note">'+esc(x.days||'أيام العمل المعتادة للشركة')+' · سماحية '+x.grace+' د'+(x.from||x.to?'<br>📅 من '+esc(x.from||'—')+' إلى '+esc(x.to||'—'):'')+(x.note?'<br>'+esc(x.note):'')+'</div>'+
+        (isHR()?'<div class="row mt-s"><button class="btn sm" data-sfe="'+x.row+'">تعديل</button>'+(x.all?'':'<button class="btn sm" data-sfa="'+esc(x.name)+'">تعيين موظفين</button>')+'<button class="btn sm danger" data-sfd="'+x.row+'">حذف</button></div>':'')+'</div>';
+    }).join(''):'<div class="card"><div class="empty">لم تُضف ورديات بعد. كل الموظفين يتبعون الدوام الافتراضي.</div></div>')+'</div>';
+    h+='<div class="card mt"><div class="row between"><h3 style="margin:0">توزيع الموظفين</h3>'+(isHR()&&d.shifts.length?'<button class="btn" id="sf-asg">تعيين وردية لموظفين</button>':'')+'</div>'+
+      '<div class="row mt-s"><input class="inp grow" id="sf-q" placeholder="بحث بالاسم أو مكان العمل..." style="max-width:300px"><select class="inp" id="sf-f" style="width:auto"><option value="">الكل</option><option value="default">على الدوام الافتراضي</option><option value="employee">لهم ورديات</option></select></div><div id="sf-tbl" class="mt-s"></div></div>';
+    el.innerHTML=h;
+    function draw(){
+      var q=norm($('sf-q').value), f=$('sf-f').value;
+      var R=d.emps.filter(function(e){ return (!q || norm(e.name+' '+e.site+' '+e.id).indexOf(q)>=0) && (!f || e.src===f); });
+      $('sf-tbl').innerHTML=R.length?'<div class="tbl-wrap" style="max-height:560px"><table><thead><tr><th>الموظف</th><th>مكان العمل</th><th>دوام اليوم</th><th>الورديات المعيّنة</th></tr></thead><tbody>'+R.map(function(e){
+        return '<tr><td>'+esc(e.name)+'</td><td>'+esc(e.site)+'</td><td>'+esc(e.today||'—')+(e.src==='default'?' <span class="note">(افتراضي)</span>':'')+'</td><td>'+(e.asg.length?e.asg.map(function(a){
+          return '<span class="b '+(a.active?'b-blue':'b-gray')+'" style="margin:2px">'+esc(a.shift)+(a.from||a.to?' ('+esc(a.from||'…')+' ← '+esc(a.to||'…')+')':'')+(isHR()?' <a href="#" data-sfu="'+a.row+'" title="إزالة" style="color:inherit;text-decoration:none">✕</a>':'')+'</span>'; }).join(''):'<span class="note">—</span>')+'</td></tr>';
+      }).join('')+'</tbody></table></div>':'<div class="empty">لا توجد نتائج</div>';
+      $('sf-tbl').querySelectorAll('[data-sfu]').forEach(function(a){ a.onclick=function(ev){ ev.preventDefault(); if (!confirm('إزالة هذه الوردية من الموظف؟')) return; call('shiftUnassign',{row:+a.dataset.sfu}).then(function(){ toast('أُزيلت'); go('shifts'); }).catch(function(e){ toast(e.message,true); }); }; });
+    }
+    $('sf-q').addEventListener('input',draw); $('sf-f').addEventListener('change',draw); draw();
+    if ($('sf-new')) $('sf-new').onclick=function(){ shiftModal(null, d); };
+    if ($('sf-asg')) $('sf-asg').onclick=function(){ shiftAssignModal(d, ''); };
+    el.querySelectorAll('[data-sfe]').forEach(function(b){ b.onclick=function(){ shiftModal(d.shifts.filter(function(x){return x.row===+b.dataset.sfe;})[0], d); }; });
+    el.querySelectorAll('[data-sfa]').forEach(function(b){ b.onclick=function(){ shiftAssignModal(d, b.dataset.sfa); }; });
+    el.querySelectorAll('[data-sfd]').forEach(function(b){ b.onclick=function(){ if (!confirm('حذف الوردية نهائياً؟')) return; call('shiftDel',{row:+b.dataset.sfd}).then(function(){ toast('حُذفت'); go('shifts'); }).catch(function(e){ toast(e.message,true); }); }; });
+  });
+}
+function shiftModal(x, d){
+  var days=x&&x.days?x.days.split('، '):[];
+  var defDays=WEEK_AR.filter(function(n){ var i=['الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت','الأحد'].indexOf(n); return d.weekend.charAt(i)!=='1'; });
+  if (!x) days=defDays;
+  var body='<div class="field"><label>اسم الوردية <span class="req">*</span></label><input class="inp" id="sm-n" value="'+esc(x?x.name:'')+'" placeholder="مثال: الوردية الصباحية، دوام رمضان"></div>'+
+    '<div class="fgrid"><div class="field"><label>بداية الدوام <span class="req">*</span></label><input type="time" class="inp" id="sm-a" value="'+esc(x?x.startS:'08:00')+'"></div><div class="field"><label>نهاية الدوام <span class="req">*</span></label><input type="time" class="inp" id="sm-b" value="'+esc(x?x.endS:'16:00')+'"><div class="note">إذا كانت النهاية قبل البداية تُعدّ وردية ليلية تنتهي في اليوم التالي</div></div></div>'+
+    '<div class="field"><label>أيام العمل</label><div class="row" style="flex-wrap:wrap;gap:6px">'+WEEK_AR.map(function(n){ return '<label class="b b-gray" style="cursor:pointer"><input type="checkbox" data-day="'+n+'"'+(days.indexOf(n)>=0?' checked':'')+'> '+n+'</label>'; }).join('')+'</div></div>'+
+    '<div class="fgrid"><div class="field"><label>سماحية التأخير (دقائق)</label><input type="number" class="inp" id="sm-g" value="'+(x?x.grace:15)+'" min="0" max="180"></div><div class="field"><label>تطبق على</label><select class="inp" id="sm-all"><option value="">الموظفين المحددين (تعيين من الشاشة)</option><option value="1"'+(x&&x.all?' selected':'')+'>جميع الموظفين خلال فترة محددة (مثل دوام رمضان)</option></select></div></div>'+
+    '<div class="fgrid"><div class="field"><label>من تاريخ (اختياري)</label><input type="date" class="inp" id="sm-f" value="'+esc(x?x.from:'')+'"></div><div class="field"><label>إلى تاريخ (اختياري)</label><input type="date" class="inp" id="sm-t" value="'+esc(x?x.to:'')+'"></div></div>'+
+    '<div class="field"><label>ملاحظات</label><input class="inp" id="sm-no" value="'+esc(x?x.note:'')+'"></div>'+
+    (x?'<label class="row" style="gap:8px"><input type="checkbox" id="sm-on"'+(x.on?' checked':'')+'> الوردية مفعّلة</label>':'');
+  var m=modal(x?'تعديل وردية':'وردية جديدة', body, '<button class="btn primary" id="sm-ok">حفظ</button><button class="btn" id="sm-c">إلغاء</button>');
+  m.q('#sm-c').onclick=m.close;
+  m.q('#sm-ok').onclick=function(){ var b=this; busy(b,true);
+    var pl={name:m.q('#sm-n').value, start:m.q('#sm-a').value, end:m.q('#sm-b').value, grace:m.q('#sm-g').value, all:m.q('#sm-all').value==='1', from:m.q('#sm-f').value, to:m.q('#sm-t').value, note:m.q('#sm-no').value,
+      days:[].slice.call(m.el.querySelectorAll('[data-day]')).filter(function(c){return c.checked;}).map(function(c){return c.dataset.day;})};
+    if (x) { pl.row=x.row; pl.on=m.q('#sm-on').checked; }
+    call('shiftSave',pl).then(function(){ m.close(); toast('✅ حُفظت الوردية'); go('shifts'); }).catch(function(e){ busy(b,false); toast(e.message,true); });
+  };
+}
+function shiftAssignModal(d, pre){
+  var opts=d.shifts.filter(function(x){return !x.all && x.on;});
+  if (!opts.length) return toast('أضف وردية أولاً',true);
+  var sites={}; d.emps.forEach(function(e){ if (e.site) sites[e.site]=1; });
+  var body='<div class="fgrid"><div class="field"><label>الوردية <span class="req">*</span></label><select class="inp" id="sa-s">'+opts.map(function(x){return '<option'+(x.name===pre?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select></div>'+
+    '<div class="field"><label>نوع التعيين</label><select class="inp" id="sa-r"><option value="1">وردية دائمة (تحل محل الوردية الدائمة الحالية)</option><option value="">وردية إضافية (دوام متقطع) أو مؤقتة</option></select></div></div>'+
+    '<div class="fgrid"><div class="field"><label>من تاريخ (اختياري)</label><input type="date" class="inp" id="sa-f"></div><div class="field"><label>إلى تاريخ (اختياري)</label><input type="date" class="inp" id="sa-t"></div></div>'+
+    '<div class="row"><input class="inp grow" id="sa-q" placeholder="بحث..."><select class="inp" id="sa-site" style="width:auto"><option value="">كل المواقع</option>'+Object.keys(sites).map(function(s){return '<option>'+esc(s)+'</option>';}).join('')+'</select><button class="btn sm" id="sa-all">تحديد الظاهر</button><button class="btn sm" id="sa-none">إلغاء التحديد</button></div>'+
+    '<div class="tbl-wrap mt-s" style="max-height:300px" id="sa-list"></div><div class="note" id="sa-cnt"></div>';
+  var m=modal('تعيين وردية لموظفين', body, '<button class="btn primary" id="sa-ok">تعيين</button><button class="btn" id="sa-c">إلغاء</button>','lg');
+  var sel={};
+  function draw(){
+    var q=norm(m.q('#sa-q').value), si=m.q('#sa-site').value;
+    var R=d.emps.filter(function(e){ return (!q || norm(e.name+' '+e.id).indexOf(q)>=0) && (!si || e.site===si); });
+    m.q('#sa-list').innerHTML='<table><tbody>'+R.map(function(e){ return '<tr><td style="width:30px"><input type="checkbox" data-sid="'+esc(e.id)+'"'+(sel[e.id]?' checked':'')+'></td><td>'+esc(e.name)+'</td><td class="note">'+esc(e.site)+'</td><td class="note">'+esc(e.today||'')+'</td></tr>'; }).join('')+'</tbody></table>';
+    m.el.querySelectorAll('[data-sid]').forEach(function(c){ c.onchange=function(){ if (c.checked) sel[c.dataset.sid]=1; else delete sel[c.dataset.sid]; cnt(); }; });
+    m._vis=R;
+  }
+  function cnt(){ m.q('#sa-cnt').textContent='المحددون: '+Object.keys(sel).length+' موظف'; }
+  m.q('#sa-q').addEventListener('input',draw); m.q('#sa-site').addEventListener('change',draw);
+  m.q('#sa-all').onclick=function(){ m._vis.forEach(function(e){ sel[e.id]=1; }); draw(); cnt(); };
+  m.q('#sa-none').onclick=function(){ sel={}; draw(); cnt(); };
+  draw(); cnt();
+  m.q('#sa-c').onclick=m.close;
+  m.q('#sa-ok').onclick=function(){ var ids=Object.keys(sel); if (!ids.length) return toast('اختر موظفاً واحداً على الأقل',true); var b=this; busy(b,true);
+    call('shiftAssign',{shift:m.q('#sa-s').value, ids:ids, from:m.q('#sa-f').value, to:m.q('#sa-t').value, replace:m.q('#sa-r').value==='1'&&!m.q('#sa-f').value&&!m.q('#sa-t').value})
+      .then(function(r){ m.close(); toast('✅ عُيّنت الوردية لـ '+r.added+' موظف'+(r.skipped?' ('+r.skipped+' معيّنون مسبقاً)':'')); go('shifts'); }).catch(function(e){ busy(b,false); toast(e.message,true); });
+  };
+}
+
+/* ============ الاستئذان والمأموريات والإضافي ============ */
+var TR_ICON={'استئذان':'⏱️','مأمورية':'🚗','عمل إضافي':'💰'};
+function trWhen(r){ return esc(r.date)+(r.to?' ← '+esc(r.to):'')+(r.from?' · '+esc(r.from)+'–'+esc(r.till):'')+(r.type==='عمل إضافي'||r.type==='استئذان'?' · '+num(r.hrs)+' ساعة':''); }
+function trReqModal(cfg, type, done){
+  var types=[]; if (cfg.perm) types.push('استئذان'); if (cfg.mis) types.push('مأمورية'); if (cfg.ot) types.push('عمل إضافي');
+  if (!types.length) return toast('لا توجد أنواع طلبات مفعّلة',true);
+  type=type&&types.indexOf(type)>=0?type:types[0];
+  var t=todayStr();
+  var m=modal('طلب جديد','<div class="seg" id="tq-t">'+types.map(function(x){return '<button data-t="'+x+'"'+(x===type?' class="on"':'')+'>'+TR_ICON[x]+' '+x+'</button>';}).join('')+'</div><div id="tq-b" class="mt"></div>',
+    '<button class="btn primary" id="tq-ok">إرسال الطلب</button><button class="btn" id="tq-c">إلغاء</button>','sm');
+  function form(){
+    var h='';
+    if (type==='استئذان') h='<div class="note" style="margin-top:0">الرصيد الشهري '+num(cfg.quota)+' ساعة'+(cfg.left!==undefined?' · المتبقي هذا الشهر <b>'+num(cfg.left)+'</b> ساعة':'')+'</div><div class="field"><label>التاريخ</label><input type="date" class="inp" id="tq-d" value="'+t+'"></div><div class="fgrid"><div class="field"><label>من الساعة</label><input type="time" class="inp" id="tq-f"></div><div class="field"><label>إلى الساعة</label><input type="time" class="inp" id="tq-u"></div></div>';
+    if (type==='مأمورية') h='<div class="fgrid"><div class="field"><label>من تاريخ</label><input type="date" class="inp" id="tq-d" value="'+t+'"></div><div class="field"><label>إلى تاريخ</label><input type="date" class="inp" id="tq-to" value="'+t+'"></div></div><div class="field"><label>المكان <span class="req">*</span></label><input class="inp" id="tq-p" placeholder="مثال: فرع جدة، مقر العميل"></div><div class="fgrid"><div class="field"><label>من الساعة (اختياري)</label><input type="time" class="inp" id="tq-f"></div><div class="field"><label>إلى الساعة (اختياري)</label><input type="time" class="inp" id="tq-u"></div></div>';
+    if (type==='عمل إضافي') h='<div class="fgrid"><div class="field"><label>التاريخ</label><input type="date" class="inp" id="tq-d" value="'+t+'" max="'+t+'"></div><div class="field"><label>عدد الساعات <span class="req">*</span></label><input type="number" step="0.25" min="0.25" max="16" class="inp" id="tq-h"></div></div><p class="note">يُحسب أجر الساعة الإضافية حسب المادة 107: أجر ساعة الأجر الإجمالي + 50% من أجر ساعة الأساسي، ويُضاف للمسير بعد اعتماد HR.</p>';
+    h+='<div class="field"><label>السبب <span class="req">*</span></label><textarea class="inp" id="tq-w"></textarea></div><p class="note">يُرسل الطلب إلى مديرك المباشر، ثم إلى الموارد البشرية للاعتماد.</p>';
+    m.q('#tq-b').innerHTML=h;
+  }
+  m.el.querySelectorAll('#tq-t button').forEach(function(b){ b.onclick=function(){ type=b.dataset.t; m.el.querySelectorAll('#tq-t button').forEach(function(x){x.classList.toggle('on',x===b);}); form(); }; });
+  form();
+  m.q('#tq-c').onclick=m.close;
+  m.q('#tq-ok').onclick=function(){ var b=this; busy(b,true);
+    var v=function(id){ var e=m.q('#'+id); return e?e.value:''; };
+    call('trSubmit',{type:type,date:v('tq-d'),to:v('tq-to'),from:v('tq-f'),till:v('tq-u'),hrs:v('tq-h'),place:v('tq-p'),why:v('tq-w')})
+      .then(function(r){ m.close(); toast('✅ أُرسل الطلب '+r.no+(r.to==='mgr'?' إلى مديرك المباشر':' إلى الموارد البشرية')); if (done) done(); }).catch(function(e){ busy(b,false); toast(e.message,true); });
+  };
+}
+function vMyTr(el){
+  return call('myTr').then(function(d){
+    var c=d.cfg||{}; c.left=d.left;
+    var h='<div class="row between"><div><h2 class="pg">الاستئذان والمأموريات والإضافي</h2><p class="pg-sub">طلباتك تمر على مديرك المباشر ثم الموارد البشرية</p></div><button class="btn primary" id="mt-new">+ طلب جديد</button></div>';
+    h+='<div class="grid g-kpi">'+(c.perm?kpi('رصيد الاستئذان المتبقي',num(d.left)+' س','من '+num(c.quota)+' ساعة لشهر '+d.month,null,d.left>0?'var(--green)':'var(--red)'):'')+
+      kpi('بانتظار القرار',d.list.filter(function(r){return r.st==='بانتظار المدير'||r.st==='قيد المراجعة';}).length,'طلب',null)+
+      (c.ot?kpi('إضافي معتمد هذا الشهر',money(d.list.filter(function(r){return r.type==='عمل إضافي'&&r.st==='معتمدة'&&r.month===d.month;}).reduce(function(a,r){return a+r.amt;},0)),'ريال',null,'var(--brand)'):'')+'</div>';
+    h+='<div class="list mt">'+(d.list.length?d.list.map(function(r){
+      return '<div class="card"><div class="row between"><div><b>'+TR_ICON[r.type]+' '+esc(r.type)+'</b> <span class="note">'+esc(r.no)+'</span><div class="note">'+trWhen(r)+(r.place?' · '+esc(r.place):'')+'</div><div class="note">'+esc(r.why)+'</div></div>'+badge(r.st)+'</div>'+
+        (r.type==='عمل إضافي'&&r.st==='معتمدة'?'<div class="note mt-s">💰 '+money(r.amt)+' ريال في مسير '+esc(r.month)+'</div>':'')+
+        (r.hrDec&&r.st==='مرفوضة'?'<div class="note mt-s">'+esc(r.hrDec)+'</div>':'')+(r.mgrDec&&r.st==='مرفوضة'&&!r.hrDec?'<div class="note mt-s">'+esc(r.mgrDec)+'</div>':'')+
+        (r.st==='بانتظار المدير'||r.st==='قيد المراجعة'?'<div class="mt-s"><button class="btn sm danger" data-trc="'+esc(r.no)+'">إلغاء الطلب</button></div>':'')+'</div>';
+    }).join(''):'<div class="empty">لا توجد طلبات بعد</div>')+'</div>';
+    el.innerHTML=h;
+    $('mt-new').onclick=function(){ trReqModal(c, '', function(){ go('mytr'); }); };
+    el.querySelectorAll('[data-trc]').forEach(function(b){ b.onclick=function(){ if (!confirm('إلغاء الطلب؟')) return; busy(b,true); call('trCancel',{no:b.dataset.trc}).then(function(){ toast('أُلغي الطلب'); go('mytr'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); }; });
+  });
+}
+function vTr(el){
+  var month=S._trMonth||todayStr().slice(0,7);
+  return call('trList',{month:month}).then(function(d){
+    var L=d.list, pend=L.filter(function(r){return r.st==='قيد المراجعة'||r.st==='بانتظار المدير';});
+    var h='<div class="row between"><div><h2 class="pg">الاستئذان والمأموريات والإضافي</h2><p class="pg-sub">الموظف ← المدير المباشر ← الموارد البشرية. الإضافي المعتمد يُضاف لمسير الشهر تلقائياً</p></div>'+(isHR()?'<button class="btn primary" id="tr-add">+ تسجيل مباشر</button>':'')+'</div>';
+    h+='<div class="grid g-kpi">'+kpi('بانتظار HR',L.filter(function(r){return r.st==='قيد المراجعة';}).length,'طلب',null,'var(--orange)')+kpi('عند المديرين',L.filter(function(r){return r.st==='بانتظار المدير';}).length,'طلب',null)+
+      kpi('إضافي معتمد',money(L.filter(function(r){return r.type==='عمل إضافي'&&r.st==='معتمدة'&&r.month===month;}).reduce(function(a,r){return a+r.amt;},0)),'ريال في مسير '+month,null,'var(--brand)')+
+      kpi('ساعات استئذان معتمدة',num(L.filter(function(r){return r.type==='استئذان'&&r.st==='معتمدة'&&r.date.slice(0,7)===month;}).reduce(function(a,r){return a+r.hrs;},0)),'ساعة',null)+'</div>';
+    h+='<div class="card mt"><div class="row"><input type="month" class="inp" id="tr-m" value="'+esc(month)+'" style="width:auto"><div class="seg" id="tr-s"><button class="on" data-s="pend">بانتظار القرار ('+pend.length+')</button><button data-s="">الكل</button></div><select class="inp" id="tr-t" style="width:auto"><option value="">كل الأنواع</option><option>استئذان</option><option>مأمورية</option><option>عمل إضافي</option></select><input class="inp grow" id="tr-q" placeholder="بحث بالاسم..." style="max-width:240px"></div><div id="tr-out" class="mt-s"></div></div>';
+    el.innerHTML=h;
+    var sf='pend';
+    function draw(){
+      var t=$('tr-t').value, q=norm($('tr-q').value);
+      var R=L.filter(function(r){ return (sf!=='pend' || r.st==='قيد المراجعة'||r.st==='بانتظار المدير') && (!t||r.type===t) && (!q||norm(r.name+' '+r.id+' '+r.no).indexOf(q)>=0); });
+      $('tr-out').innerHTML=R.length?'<div class="list">'+R.map(function(r){
+        return '<div class="item" style="flex-wrap:wrap"><div class="av">'+(TR_ICON[r.type]||'•')+'</div><div class="main"><b>'+esc(r.name)+'</b> <span class="note">'+esc(r.no)+' · '+esc(r.type)+'</span><span>'+trWhen(r)+(r.place?' · '+esc(r.place):'')+'</span><span>'+esc(r.why)+'</span>'+
+          (r.type==='استئذان'&&r.used!==undefined?'<span class="note">المستخدم من رصيد شهره: '+num(r.used)+' من '+num(d.cfg.quota)+' ساعة</span>':'')+
+          (r.type==='عمل إضافي'&&r.att!==''?'<span class="note">الزائد حسب البصمة في ذلك اليوم: '+num(r.att)+' دقيقة ('+num(Math.round(r.att/60*100)/100)+' ساعة)</span>':'')+
+          (r.type==='عمل إضافي'&&r.st==='معتمدة'?'<span class="note">💰 '+money(r.amt)+' ريال في مسير '+esc(r.month)+'</span>':'')+(r.est&&!r.est.missing?'<span class="note">القيمة التقديرية: '+money(r.est.amt)+' ريال</span>':'')+
+          (r.mgrDec?'<span class="note">المدير: '+esc(r.mgrDec)+'</span>':'')+(r.hrDec?'<span class="note">HR: '+esc(r.hrDec)+'</span>':'')+'</div>'+badge(r.st)+
+          (isHR()&&(r.st==='قيد المراجعة'||r.st==='بانتظار المدير')?'<div class="row" style="width:100%;justify-content:flex-end"><button class="btn sm primary" data-tok="'+esc(r.no)+'">اعتماد</button><button class="btn sm danger" data-tno="'+esc(r.no)+'">رفض</button></div>':'')+'</div>';
+      }).join('')+'</div>':'<div class="empty">لا توجد طلبات</div>';
+      $('tr-out').querySelectorAll('[data-tok]').forEach(function(b){ b.onclick=function(){ trDecideModal(L.filter(function(x){return x.no===b.dataset.tok;})[0], true); }; });
+      $('tr-out').querySelectorAll('[data-tno]').forEach(function(b){ b.onclick=function(){ trDecideModal(L.filter(function(x){return x.no===b.dataset.tno;})[0], false); }; });
+    }
+    $('tr-s').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ sf=b.dataset.s; $('tr-s').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); draw(); }; });
+    $('tr-t').addEventListener('change',draw); $('tr-q').addEventListener('input',draw);
+    $('tr-m').addEventListener('change',function(){ S._trMonth=this.value; go('tr'); });
+    if ($('tr-add')) $('tr-add').onclick=function(){ trAddModal(d.cfg); };
+    draw();
+  });
+}
+function trDecideModal(r, ok){
+  var body='<p style="margin-top:0"><b>'+esc(r.name)+'</b> — '+TR_ICON[r.type]+' '+esc(r.type)+'<br><span class="note">'+trWhen(r)+(r.place?' · '+esc(r.place):'')+'</span></p>'+
+    (r.st==='بانتظار المدير'?'<div class="banner">الطلب ما زال عند المدير المباشر. قرارك سيُعتمد مباشرة دون انتظار المدير.</div>':'');
+  if (ok && r.type==='عمل إضافي') body+='<div class="fgrid"><div class="field"><label>عدد الساعات المعتمدة</label><input type="number" step="0.25" class="inp" id="td-h" value="'+r.hrs+'"></div><div class="field"><label>شهر المسير</label><input type="month" class="inp" id="td-m" value="'+esc(r.month||r.date.slice(0,7))+'"></div></div><div class="note" id="td-est"></div>';
+  body+='<div class="field"><label>ملاحظات '+(ok?'(اختياري)':'(سبب الرفض) <span class="req">*</span>')+'</label><textarea class="inp" id="td-n"></textarea></div>';
+  var m=modal((ok?'اعتماد':'رفض')+' الطلب '+r.no, body, '<button class="btn '+(ok?'primary':'danger')+'" id="td-ok">'+(ok?'اعتماد':'رفض')+'</button><button class="btn" id="td-c">إلغاء</button>','sm');
+  function est(){ var h=m.q('#td-h'); if (!h) return; call('otPreview',{id:r.id,hrs:h.value}).then(function(e){ m.q('#td-est').innerHTML=e.missing?'⚠️ لا توجد بيانات راتب لهذا الموظف':'أجر الساعة الإضافية: '+money(e.rate)+' ريال ('+money(e.hourTotal)+' + 50% من '+money(e.hourBasic)+') · <b>الإجمالي: '+money(e.amt)+' ريال</b>'; }).catch(function(){}); }
+  if (m.q('#td-h')) { m.q('#td-h').addEventListener('input',est); est(); }
+  m.q('#td-c').onclick=m.close;
+  m.q('#td-ok').onclick=function(){ var n=m.q('#td-n').value.trim(); if (!ok&&!n) return toast('اكتب سبب الرفض',true); var b=this; busy(b,true);
+    var pl={no:r.no,approve:ok,note:n}; if (m.q('#td-h')) { pl.hrs=m.q('#td-h').value; pl.month=m.q('#td-m').value; }
+    call('trDecide',pl).then(function(x){ m.close(); toast(ok?('✅ اعتُمد'+(x&&x.amt?' — '+money(x.amt)+' ريال في مسير '+x.month:'')):'رُفض الطلب'); go('tr'); }).catch(function(e){ busy(b,false); toast(e.message,true); });
+  };
+}
+function trAddModal(cfg){
+  ensureEmps().then(function(){
+    var types=[]; if (cfg.perm) types.push('استئذان'); if (cfg.mis) types.push('مأمورية'); if (cfg.ot) types.push('عمل إضافي');
+    var t=todayStr();
+    var m=modal('تسجيل مباشر (معتمد)','<div class="field"><label>الموظف</label>'+empSelect('ta-id')+'<div class="note" id="ta-nm"></div></div><div class="field"><label>النوع</label><select class="inp" id="ta-t">'+types.map(function(x){return '<option>'+x+'</option>';}).join('')+'</select></div>'+
+      '<div class="fgrid"><div class="field"><label>التاريخ</label><input type="date" class="inp" id="ta-d" value="'+t+'"></div><div class="field" id="ta-tow"><label>إلى تاريخ (للمأمورية)</label><input type="date" class="inp" id="ta-to"></div></div>'+
+      '<div class="fgrid"><div class="field"><label>من الساعة</label><input type="time" class="inp" id="ta-f"></div><div class="field"><label>إلى الساعة</label><input type="time" class="inp" id="ta-u"></div></div>'+
+      '<div class="fgrid"><div class="field"><label>عدد الساعات (للإضافي)</label><input type="number" step="0.25" class="inp" id="ta-h"></div><div class="field"><label>المكان (للمأمورية)</label><input class="inp" id="ta-p"></div></div>'+
+      '<div class="field"><label>السبب</label><input class="inp" id="ta-w"></div>','<button class="btn primary" id="ta-ok">حفظ</button><button class="btn" id="ta-c">إلغاء</button>','sm');
+    wireEmpName(m,'ta-id','ta-nm');
+    m.q('#ta-c').onclick=m.close;
+    m.q('#ta-ok').onclick=function(){ var b=this; busy(b,true); var v=function(i){return m.q('#'+i).value;};
+      call('trAdd',{id:digits(v('ta-id')).trim(),type:v('ta-t'),date:v('ta-d'),to:v('ta-to'),from:v('ta-f'),till:v('ta-u'),hrs:v('ta-h'),place:v('ta-p'),why:v('ta-w')})
+        .then(function(r){ m.close(); toast('✅ سُجّل '+r.no+(r.amt?' — '+money(r.amt)+' ريال':'')); go('tr'); }).catch(function(e){ busy(b,false); toast(e.message,true); });
+    };
+  });
+}
+function trMgrDecide(no, ok){
+  var m=modal((ok?'موافقة على':'رفض')+' الطلب '+no,'<div class="field"><label>ملاحظات '+(ok?'(اختياري)':'(سبب الرفض)')+'</label><textarea class="inp" id="tm-n"></textarea></div>','<button class="btn '+(ok?'primary':'danger')+'" id="tm-ok">'+(ok?'موافقة':'رفض')+'</button><button class="btn" id="tm-c">إلغاء</button>','sm');
+  m.q('#tm-c').onclick=m.close;
+  m.q('#tm-ok').onclick=function(){ var n=m.q('#tm-n').value.trim(); if (!ok&&!n) return toast('اكتب سبب الرفض',true); var b=this; busy(b,true);
+    call('trMgrDecide',{no:no,approve:ok,note:n}).then(function(){ m.close(); toast(ok?'✅ وافقت، وأُحيل الطلب للموارد البشرية':'رُفض الطلب'); go('team'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+}
+function lateApproveModal(x, month, host){
+  var body='<p style="margin-top:0"><b>'+esc(x.name)+'</b> — شهر '+esc(month)+'</p><div class="kv"><div><dt>دقائق التأخير المسجلة</dt><dd>'+num(x.lateMin)+' د في '+x.lateDays+' يوم</dd></div>'+(x.permMin?'<div><dt>غُطّي باستئذان</dt><dd>'+num(x.permMin)+' د</dd></div>':'')+(x.lateApproved!==null?'<div><dt>المعتمد حالياً للخصم</dt><dd>'+num(x.lateApproved)+' د</dd></div>':'')+'</div>'+
+    '<div class="field mt"><label>الدقائق المعتمدة للخصم من المسير</label><input type="number" min="0" class="inp" id="la-m" value="'+(x.lateApproved!==null?x.lateApproved:x.lateMin)+'"><div class="note">0 = إلغاء الاعتماد (لا خصم). تُحسب القيمة: الدقائق × (الأجر الإجمالي ÷ 30 ÷ ساعات العمل ÷ 60).</div></div>'+
+    '<div class="field"><label>ملاحظات</label><input class="inp" id="la-n"></div>'+
+    '<p class="note">بدلاً من خصم الأجر يمكنك تسجيل مخالفة تأخير من شاشة «المخالفات والجزاءات» حسب لائحة تنظيم العمل.</p>';
+  var m=modal('اعتماد خصم التأخير', body, '<button class="btn primary" id="la-ok">اعتماد</button>'+(VIEWS.pens?'<button class="btn" id="la-pen">تسجيل مخالفة بدلاً من ذلك</button>':'')+'<button class="btn" id="la-c">إلغاء</button>','sm');
+  m.q('#la-c').onclick=m.close;
+  if (m.q('#la-pen')) m.q('#la-pen').onclick=function(){ m.close(); go('pens'); toast('اختر «تسجيل مخالفة» ثم مخالفة التأخر عن مواعيد العمل'); };
+  m.q('#la-ok').onclick=function(){ var b=this; busy(b,true);
+    call('lateApprove',{id:x.id,month:month,minutes:m.q('#la-m').value,note:m.q('#la-n').value,recorded:x.lateMin}).then(function(r){ m.close(); toast(r.minutes?'✅ اعتُمد خصم '+r.minutes+' دقيقة في مسير '+month:'أُلغي اعتماد الخصم'); host.innerHTML=spin(); attMonthView(host,month); }).catch(function(e){ busy(b,false); toast(e.message,true); });
+  };
+}
+
+/* ============ طلبات الخدمة + الأرشيف ============ */
+function readFile(inp){
+  var f=inp&&inp.files&&inp.files[0]; if (!f) return Promise.resolve(null);
+  if (f.size>8*1024*1024) return Promise.reject(new Error('حجم الملف أكبر من 8 ميجابايت.'));
+  return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ res({name:f.name, type:f.type||'application/octet-stream', data:String(r.result)}); }; r.onerror=function(){ rej(new Error('تعذّرت قراءة الملف.')); }; r.readAsDataURL(f); });
+}
+var FILE_ACCEPT='.pdf,.png,.jpg,.jpeg,.webp,.heic,.doc,.docx,.xls,.xlsx';
+function fileLink(url, label){ return url?'<a href="'+esc(url)+'" target="_blank" rel="noopener" class="b b-blue" style="text-decoration:none">📎 '+esc(label||'فتح الملف')+'</a>':''; }
+function srCard(r, actions){
+  return '<div class="item" style="flex-wrap:wrap"><div class="av">📨</div><div class="main"><b>'+esc(r.svc)+'</b> <span class="note">'+esc(r.no)+' · '+esc(r.at)+'</span>'+(actions!=='self'?'<span>'+esc(r.name)+'</span>':'')+
+    (r.det?'<span style="white-space:pre-wrap">'+esc(r.det)+'</span>':'')+(r.file?'<span class="mt-s">'+fileLink(r.file,'مرفق الطلب')+'</span>':'')+
+    (r.mgrDec?'<span class="note">المدير: '+esc(r.mgrDec)+'</span>':'')+(r.hrDec?'<span class="note">HR: '+esc(r.hrDec)+'</span>':'')+
+    (r.reply?'<span style="white-space:pre-wrap">💬 '+esc(r.reply)+'</span>':'')+(r.out?'<span class="mt-s">'+fileLink(r.out,'الملف المرفق من الموارد البشرية')+'</span>':'')+'</div>'+badge(r.st==='معتمدة'?'تم الإنجاز':r.st)+
+    (actions&&actions!=='self'?'<div class="row" style="width:100%;justify-content:flex-end">'+actions+'</div>':'')+
+    (actions==='self'&&(r.st==='بانتظار المدير'||r.st==='قيد المراجعة')?'<div class="row" style="width:100%;justify-content:flex-end"><button class="btn sm danger" data-src="'+esc(r.no)+'">إلغاء الطلب</button></div>':'')+'</div>';
+}
+function vMySr(el){
+  return call('mySr').then(function(d){
+    var h='<div class="row between"><div><h2 class="pg">طلبات الخدمة</h2><p class="pg-sub">تعريف بالراتب، مصادقة زيارة عائلية، استقدام، أو أي خطاب تحتاجه</p></div>'+(d.cfg.on?'<button class="btn primary" id="ms-new">+ طلب خدمة</button>':'')+'</div>';
+    if (!d.cfg.on) h+='<div class="empty">طلبات الخدمة غير مفعّلة.</div>';
+    h+='<div class="list">'+(d.list.length?d.list.map(function(r){ return srCard(r,'self'); }).join(''):(d.cfg.on?'<div class="empty">لا توجد طلبات بعد</div>':''))+'</div>';
+    h+='<p class="note mt">💡 تعريف الراتب وشهادة الخبرة الموثّقين من الغرفة التجارية متاحان أيضاً مباشرة من منصة «قوى».</p>';
+    el.innerHTML=h;
+    if ($('ms-new')) $('ms-new').onclick=function(){ srReqModal(d.cfg); };
+    el.querySelectorAll('[data-src]').forEach(function(b){ b.onclick=function(){ if (!confirm('إلغاء الطلب؟')) return; busy(b,true); call('srCancel',{no:b.dataset.src}).then(function(){ toast('أُلغي الطلب'); go('mysr'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); }; });
+  });
+}
+function srReqModal(cfg){
+  var m=modal('طلب خدمة','<div class="field"><label>الخدمة المطلوبة <span class="req">*</span></label><input class="inp" id="sq-s" list="sq-dl" placeholder="اكتب أو اختر من القائمة"><datalist id="sq-dl">'+cfg.suggest.map(function(x){return '<option value="'+esc(x)+'">';}).join('')+'</datalist></div>'+
+    '<div class="row" style="gap:6px;flex-wrap:wrap;margin:-4px 0 12px">'+cfg.suggest.slice(0,5).map(function(x){return '<button class="chip" data-sg="'+esc(x)+'">'+esc(x)+'</button>';}).join('')+'</div>'+
+    '<div class="field"><label>التفاصيل</label><textarea class="inp" id="sq-d" placeholder="مثال: موجّه إلى بنك الراجحي، باللغة العربية، مع ذكر الراتب"></textarea></div>'+
+    '<div class="field"><label>مرفق (اختياري)</label><input type="file" class="inp" id="sq-f" accept="'+FILE_ACCEPT+'"><div class="note">مثلاً طلب الزيارة العائلية أو الاستقدام المطلوب مصادقته. PDF أو صورة، بحد أقصى 8 ميجابايت.</div></div>'+
+    '<p class="note">'+(cfg.viaMgr?'يُرسل الطلب إلى مديرك المباشر، ثم إلى الموارد البشرية.':'يُرسل الطلب إلى الموارد البشرية.')+'</p>',
+    '<button class="btn primary" id="sq-ok">إرسال الطلب</button><button class="btn" id="sq-c">إلغاء</button>','sm');
+  m.el.querySelectorAll('[data-sg]').forEach(function(b){ b.onclick=function(){ m.q('#sq-s').value=b.dataset.sg; }; });
+  m.q('#sq-c').onclick=m.close;
+  m.q('#sq-ok').onclick=function(){ var b=this; busy(b,true);
+    readFile(m.q('#sq-f')).then(function(f){ return call('srSubmit',{svc:m.q('#sq-s').value, det:m.q('#sq-d').value, file:f}); })
+      .then(function(r){ m.close(); toast('✅ أُرسل الطلب '+r.no+(r.to==='mgr'?' إلى مديرك المباشر':' إلى الموارد البشرية')); go('mysr'); }).catch(function(e){ busy(b,false); toast(e.message,true); });
+  };
+}
+function vSr(el){
+  return call('srList',{all:!!S._srAll}).then(function(d){
+    var L=d.list, pend=L.filter(function(r){return r.st==='قيد المراجعة'||r.st==='بانتظار المدير';});
+    var h='<div class="row between"><div><h2 class="pg">طلبات الخدمة</h2><p class="pg-sub">الموظف ← المدير المباشر ← الموارد البشرية ترد وترفق الملف المختوم. كل الملفات تُحفظ في أرشيف الموظف على Drive</p></div>'+(d.archive?'<a class="btn" href="'+esc(d.archive)+'" target="_blank" rel="noopener">📁 فتح الأرشيف</a>':'')+'</div>';
+    h+='<div class="grid g-kpi">'+kpi('بانتظار HR',L.filter(function(r){return r.st==='قيد المراجعة';}).length,'طلب',null,'var(--orange)')+kpi('عند المديرين',L.filter(function(r){return r.st==='بانتظار المدير';}).length,'طلب',null)+kpi('أُنجزت',L.filter(function(r){return r.st==='معتمدة';}).length,S._srAll?'الكل':'آخر 60 يوم',null,'var(--green)')+'</div>';
+    h+='<div class="card mt"><div class="row"><div class="seg" id="sr-s"><button class="on" data-s="pend">بانتظار القرار ('+pend.length+')</button><button data-s="">الكل</button></div><input class="inp grow" id="sr-q" placeholder="بحث بالاسم أو الخدمة..." style="max-width:260px"><label class="row note" style="gap:6px"><input type="checkbox" id="sr-all"'+(S._srAll?' checked':'')+'> عرض الطلبات القديمة</label></div><div id="sr-out" class="mt-s"></div></div>';
+    el.innerHTML=h;
+    var sf='pend';
+    function draw(){
+      var q=norm($('sr-q').value);
+      var R=L.filter(function(r){ return (sf!=='pend'||r.st==='قيد المراجعة'||r.st==='بانتظار المدير') && (!q||norm(r.name+' '+r.svc+' '+r.no+' '+r.id).indexOf(q)>=0); });
+      $('sr-out').innerHTML=R.length?'<div class="list">'+R.map(function(r){ return srCard(r, isHR()&&(r.st==='قيد المراجعة'||r.st==='بانتظار المدير')?'<button class="btn sm primary" data-sok="'+esc(r.no)+'">إنجاز وإرفاق الرد</button><button class="btn sm danger" data-sno="'+esc(r.no)+'">رفض</button>':''); }).join('')+'</div>':'<div class="empty">لا توجد طلبات</div>';
+      $('sr-out').querySelectorAll('[data-sok]').forEach(function(b){ b.onclick=function(){ srDecideModal(L.filter(function(x){return x.no===b.dataset.sok;})[0], true); }; });
+      $('sr-out').querySelectorAll('[data-sno]').forEach(function(b){ b.onclick=function(){ srDecideModal(L.filter(function(x){return x.no===b.dataset.sno;})[0], false); }; });
+    }
+    $('sr-s').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ sf=b.dataset.s; $('sr-s').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); draw(); }; });
+    $('sr-q').addEventListener('input',draw);
+    $('sr-all').onchange=function(){ S._srAll=this.checked; go('sr'); };
+    draw();
+  });
+}
+function srDecideModal(r, ok){
+  var body='<p style="margin-top:0"><b>'+esc(r.name)+'</b> — '+esc(r.svc)+(r.det?'<br><span class="note" style="white-space:pre-wrap">'+esc(r.det)+'</span>':'')+(r.file?'<br>'+fileLink(r.file,'مرفق الطلب'):'')+'</p>'+
+    (r.st==='بانتظار المدير'?'<div class="banner">الطلب ما زال عند المدير المباشر. قرارك سيُعتمد مباشرة دون انتظار المدير.</div>':'')+
+    (ok?'<div class="field"><label>الملف المرفق للموظف (اختياري)</label><input type="file" class="inp" id="sd-f" accept="'+FILE_ACCEPT+'"><div class="note">مثلاً الخطاب المختوم أو الطلب بعد المصادقة. يُحفظ في أرشيف الموظف ويستطيع تنزيله من البوابة.</div></div>':'')+
+    '<div class="field"><label>'+(ok?'رسالة للموظف (اختياري)':'سبب الرفض <span class="req">*</span>')+'</label><textarea class="inp" id="sd-n" placeholder="'+(ok?'مثال: الخطاب جاهز للاستلام من مكتب الموارد البشرية':'')+'"></textarea></div>';
+  var m=modal((ok?'إنجاز':'رفض')+' الطلب '+r.no, body, '<button class="btn '+(ok?'primary':'danger')+'" id="sd-ok">'+(ok?'إنجاز وإشعار الموظف':'رفض')+'</button><button class="btn" id="sd-c">إلغاء</button>','sm');
+  m.q('#sd-c').onclick=m.close;
+  m.q('#sd-ok').onclick=function(){ var n=m.q('#sd-n').value.trim(); if (!ok&&!n) return toast('اكتب سبب الرفض',true); var b=this; busy(b,true);
+    readFile(m.q('#sd-f')).then(function(f){ return call('srDecide',{no:r.no,approve:ok,note:n,file:f}); })
+      .then(function(){ m.close(); toast(ok?'✅ أُنجز الطلب وأُشعر الموظف':'رُفض الطلب'); go('sr'); }).catch(function(e){ busy(b,false); toast(e.message,true); });
+  };
+}
+function srMgrDecide(no, ok){
+  var m=modal((ok?'موافقة على':'رفض')+' الطلب '+no,'<div class="field"><label>ملاحظات '+(ok?'(اختياري)':'(سبب الرفض)')+'</label><textarea class="inp" id="smd-n"></textarea></div>','<button class="btn '+(ok?'primary':'danger')+'" id="smd-ok">'+(ok?'موافقة':'رفض')+'</button><button class="btn" id="smd-c">إلغاء</button>','sm');
+  m.q('#smd-c').onclick=m.close;
+  m.q('#smd-ok').onclick=function(){ var n=m.q('#smd-n').value.trim(); if (!ok&&!n) return toast('اكتب سبب الرفض',true); var b=this; busy(b,true);
+    call('srMgrDecide',{no:no,approve:ok,note:n}).then(function(){ m.close(); toast(ok?'✅ وافقت، وأُحيل الطلب للموارد البشرية':'رُفض الطلب'); go('team'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+}
+function empArchiveBox(box, id){
+  box.innerHTML='<div class="sec-t">الأرشيف الإلكتروني</div><div class="card" style="padding:12px 16px"><button class="btn sm" id="ea-load">📁 عرض ملفات الموظف</button></div>';
+  box.querySelector('#ea-load').onclick=function(){ var b=this; busy(b,true); load(); };
+  function load(){
+    call('empArchive',{id:id}).then(function(d){
+      box.innerHTML='<div class="sec-t">الأرشيف الإلكتروني</div><div class="card" style="padding:12px 16px"><div class="row between"><a href="'+esc(d.folder)+'" target="_blank" rel="noopener" class="btn sm">📁 فتح فولدر الموظف على Drive</a>'+(isHR()?'<span class="row"><input type="file" class="inp" id="ea-f" accept="'+FILE_ACCEPT+'" style="max-width:230px"><input class="inp" id="ea-l" placeholder="وصف الملف (مثال: عقد العمل)" style="max-width:200px"><button class="btn sm primary" id="ea-up">رفع</button></span>':'')+'</div>'+
+        (d.files.length?'<div class="list mt-s">'+d.files.map(function(f){ return '<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line)"><a href="'+esc(f.url)+'" target="_blank" rel="noopener">📄 '+esc(f.name)+'</a><span class="note">'+esc(f.at)+' · '+Math.max(1,Math.round(f.size/1024))+' KB</span></div>'; }).join('')+'</div>':'<div class="note mt-s">لا توجد ملفات بعد.</div>')+'</div>';
+      var up=box.querySelector('#ea-up'); if (up) up.onclick=function(){ var b=this; busy(b,true); readFile(box.querySelector('#ea-f')).then(function(f){ if (!f) throw new Error('اختر ملفاً.'); return call('empArchiveAdd',{id:id,file:f,label:box.querySelector('#ea-l').value}); }).then(function(){ toast('✅ رُفع الملف'); load(); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+    }).catch(function(e){ box.innerHTML='<div class="sec-t">الأرشيف الإلكتروني</div><div class="err">'+esc(e.message)+'</div>'; });
+  }
 }
 
 /* ============ البداية ============ */
