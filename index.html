@@ -553,6 +553,7 @@ function startApp(){
   go(tabs.indexOf(h)>=0 ? h : tabs[0]);
   if (tabs.indexOf('evals')>=0) refreshEvCount();
   if (isStaff()) call('licInfo').then(function(L){ if (!L.over && !L.full) return; var bar=document.createElement('div'); bar.className='testbar'; bar.style.background='#b45309'; bar.textContent=L.over?('⚠️ عدد الموظفين ('+L.count+') أكبر من حد الترخيص ('+L.limit+') — تواصل مع مزوّد النظام لترقية الباقة'):('وصلت إلى الحد الأقصى في باقتك ('+L.limit+' موظف)'); var app=$('app'); if (app) app.insertBefore(bar, app.firstChild); }).catch(function(){});
+  if (isHR()) checkUpdate();
   try { if (isHR() && typeof apiUrl==='function' && apiUrl() && /\/macros\/s\/([\w-]+)\//.test(apiUrl())) call('setPortal',{url:location.origin+location.pathname+'?c='+apiUrl().match(/\/macros\/s\/([\w-]+)\//)[1]}).catch(function(){}); } catch(e){}
 }
 function go(v){
@@ -1055,10 +1056,23 @@ function bandsBar(r){
 }
 
 /* ---------- الإعدادات ---------- */
+function verCmp(a,b){ a=String(a||'0').split('.'); b=String(b||'0').split('.'); for (var i=0;i<3;i++){ var d=(+a[i]||0)-(+b[i]||0); if (d) return d; } return 0; }
+/** يقارن إصدار السيرفر بآخر إصدار منشور مع التطبيق (version.json على GitHub Pages) */
+function checkUpdate(){
+  if (!window.fetch || !/^https?:/.test(location.protocol) || /script\.google|googleusercontent/.test(location.host)) return;
+  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.json():null; }).then(function(v){
+    if (!v || !v.ver || !S.cfg.ver || verCmp(v.ver,S.cfg.ver)<=0) return;
+    S.newVer=v; if ($('upd-bar')) return;
+    var bar=document.createElement('div'); bar.id='upd-bar'; bar.className='testbar'; bar.style.background='#1d4ed8';
+    bar.textContent='🆕 يتوفر تحديث جديد للنظام (الإصدار '+v.ver+'، إصدارك الحالي '+S.cfg.ver+')'+(v.notes?' — '+v.notes:'')+'. تواصل مع مزوّد النظام لتفعيله.';
+    document.body.insertBefore(bar, document.body.firstChild);
+  }).catch(function(){});
+}
 function licHtml(L){
   return '<div class="row between"><h3 style="margin:0">🔑 الترخيص</h3><span class="b '+(L.trial?'b-amber':L.over?'b-red':'b-green')+'">'+esc(L.plan)+'</span></div>'+
     '<p class="mt-s">عدد الموظفين: <b>'+L.count+'</b>'+(L.unlimited?'':' من <b>'+L.limit+'</b>')+(L.key?' · المفتاح '+esc(L.key):'')+'</p>'+
     (L.over?'<div class="banner">⚠️ عدد الموظفين أكبر من حد الباقة: لا يمكن إضافة موظفين أو حفظ المسير حتى الترقية.</div>':L.full?'<div class="banner">وصلت إلى الحد الأقصى في باقتك. لإضافة موظفين تواصل معنا للترقية.</div>':'')+
+    '<p style="color:var(--muted);font-size:12.5px;margin:6px 0 0">إصدار النظام: <b dir="ltr">'+esc(S.cfg.ver||'—')+'</b>'+(S.newVer?' · <span style="color:#1d4ed8">متاح الإصدار '+esc(S.newVer.ver)+'</span>':'')+'</p>'+
     (isHR()?'<div class="row mt-s"><input class="inp grow" id="lic-k" dir="ltr" placeholder="TQ30-XXXXXXXXXXXX" style="max-width:280px"><button class="btn primary" id="lic-ok">تفعيل المفتاح</button></div><p class="note">للحصول على مفتاح أو ترقية الباقة تواصل مع مزوّد النظام.</p>':'');
 }
 function loadLic(){ var c=$('lic-card'); if (!c) return; call('licInfo').then(function(L){ c.innerHTML=licHtml(L);
