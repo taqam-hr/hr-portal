@@ -149,6 +149,18 @@ tr.clk{cursor:pointer}
 .kv dt{font-size:12.5px;color:var(--muted)}
 .kv dd{margin:0;font-weight:500;word-break:break-word}
 
+.org,.org ul{list-style:none;margin:0;padding:0}
+.org ul{padding-inline-start:26px;border-inline-start:2px solid var(--line);margin-inline-start:18px}
+.org li{position:relative;padding:5px 0}
+.org ul>li::before{content:'';position:absolute;inset-inline-start:-26px;top:28px;width:22px;border-top:2px solid var(--line)}
+.on-card{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;max-width:440px}
+.on-card[data-oe]{cursor:pointer}.on-card[data-oe]:hover{border-color:var(--brand)}
+.on-card .main{flex:1;min-width:0}.on-card .main b{display:block}.on-card .main span{font-size:12.5px;color:var(--muted)}
+.on-card.me{border-color:var(--brand);background:var(--brand-soft)}.on-card.hit{box-shadow:0 0 0 2px var(--orange)}
+.org.flat{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.org-wrap{overflow-x:auto}
+.jt-ol{margin:6px 0;padding-inline-start:22px;line-height:1.9}
+.sc-mail{background:#fff;color:#111;border-radius:10px;padding:12px;margin-top:8px;overflow-x:auto}
 .seg{display:inline-flex;background:var(--hover);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
 .seg button{border:0;background:none;padding:6px 12px;border-radius:8px;cursor:pointer;font-size:13.5px;color:var(--muted);font-weight:500}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
@@ -494,7 +506,9 @@ var VIEWS = {
   tr: { t:'الاستئذان والإضافي', staff:true, fn: vTr },
   mytr: { t:'استئذان وإضافي', self:true, fn: vMyTr },
   sr: { t:'طلبات الخدمة', staff:true, fn: vSr },
-  mysr: { t:'طلبات الخدمة', self:true, fn: vMySr }
+  mysr: { t:'طلبات الخدمة', self:true, fn: vMySr },
+  org: { t:'الهيكل التنظيمي', any:true, fn: vOrg },
+  jt: { t:'المهام الوظيفية', staff:true, fn: vJt }
 };
 function allowedViews(){
   return Object.keys(VIEWS).filter(function(k){
@@ -504,6 +518,7 @@ function allowedViews(){
     if (v.self) return !!S.user.empId;
     if (v.mgr) return !!S.user.isMgr;
     if (v.ev) return isStaff() || !!S.user.isMgr;
+    if (v.any) return isStaff() || !!S.user.empId;
     return false;
   });
 }
@@ -533,10 +548,12 @@ var ICONS={
   mytr:'<path d="M6 3h12M6 21h12"/><path d="M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/>',
   sr:'<path d="M4 4h16v16H4z"/><path d="M4 7l8 6 8-6"/>',
   mysr:'<path d="M4 4h16v16H4z"/><path d="M4 7l8 6 8-6"/>',
+  org:'<rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v5M6 17v-5h12v5"/>',
+  jt:'<path d="M9 5h11M9 12h11M9 19h11"/><path d="M3 5l1.5 1.5L7 4M3 12l1.5 1.5L7 11M3 19l1.5 1.5L7 18"/>',
   evals:'<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>'
 };
 function ico(k){ return '<svg viewBox="0 0 24 24">'+(ICONS[k]||'')+'</svg>'; }
-var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','docs','assets']],['العمليات اليومية',['reqs','tr','sr','att','shifts','lt','pens']],['المالية',['pay','loans','costs','eos']],['الإدارة',['nq','act','set']],['الأداء',['evals']],['حسابي',['me','myatt','team','leave','mytr','mysr','myreq']]];
+var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','org','jt','docs','assets']],['العمليات اليومية',['reqs','tr','sr','att','shifts','lt','pens']],['المالية',['pay','loans','costs','eos']],['الإدارة',['nq','act','set']],['الأداء',['evals']],['حسابي',['me','myatt','team','leave','mytr','mysr','myreq','org']]];
 var NAV_SHORT={dash:'الرئيسية',emps:'الموظفين',reqs:'الطلبات',att:'الحضور',me:'ملفي',myatt:'حضوري',leave:'إجازة',myreq:'طلباتي',team:'فريقي',pay:'الرواتب'};
 function toggleSide(open){ $('side').classList.toggle('open',open); $('scrim').classList.toggle('open',open); }
 function startApp(){
@@ -544,9 +561,9 @@ function startApp(){
   var nm=S.user.name||S.user.uid, rl=S.user.role==='مطلع'?'مطلع (عرض فقط)':S.user.role;
   $('tp-user').textContent=nm; $('tp-role').textContent=rl; $('tp-user2').textContent=nm; $('tp-role2').textContent=rl; $('tp-av').textContent=initials(nm);
   var tabs=allowedViews(), html='';
-  var staff=isStaff();
+  var staff=isStaff(), shown={};
   NAV_GROUPS.forEach(function(g){
-    var items=g[1].filter(function(k){ return tabs.indexOf(k)>=0; }); if (!items.length) return;
+    var items=g[1].filter(function(k){ if (tabs.indexOf(k)<0 || shown[k]) return false; shown[k]=1; return true; }); if (!items.length) return;
     if (g[0] && (staff || g[0]!=='حسابي')) html+='<div class="grp">'+g[0]+'</div>';
     items.forEach(function(k){ html+='<button data-v="'+k+'">'+ico(k)+'<span class="lbl">'+VIEWS[k].t+'</span>'+(k==='reqs'?'<span class="cnt hidden" id="cnt-req"></span>':'')+(k==='evals'?'<span class="cnt hidden" id="cnt-ev"></span>':'')+'</button>'; });
   });
@@ -733,6 +750,8 @@ function openEmp(id){
     var mc=m.q('#mg-clear'); if (mc) mc.onclick=function(){ if (confirm('إزالة المدير المباشر؟')) setMgr(''); };
     var tm=m.q('#emp-term'); if (tm) tm.onclick=function(){ m.close(); termModal(id, p.emp.name); };
     var arc=m.q('#emp-arc'); if (arc) empArchiveBox(arc, id);
+    var jb=document.createElement('div'); jb.className='card mt'; jb.innerHTML='<div class="row between"><h3 style="margin:0">📋 المهام الوظيفية والإجازات</h3><div class="row"><button class="btn sm" id="emp-jt">المهام الوظيفية</button><button class="btn sm" id="emp-lv">الإجازات حسب نظام العمل</button></div></div>'; m.q('.md-b').appendChild(jb);
+    m.q('#emp-jt').onclick=function(){ jtModal(id, p.emp.name); }; m.q('#emp-lv').onclick=function(){ lvEmpModal(id, p.emp.name); };
     if (isStaff()) call('empFinance',{id:id}).then(function(f){ var box=document.createElement('div'); box.innerHTML=empFinanceHtml(f,id); var anchor=m.q('#emp-fin'); if (anchor) anchor.appendChild(box); else m.q('.md-b').appendChild(box);
       var fa=m.q('#fa-add'); if (fa) fa.onclick=function(){ m.close(); assetAddModal(id, p.emp.name); };
       var fc=m.q('#fc-add'); if (fc) fc.onclick=function(){ m.close(); costAddModal(id, p.emp.name, function(){ openEmp(id); }); };
@@ -897,12 +916,14 @@ function decide(no, ok){
 function vLT(el){
   return call('leaveTables').then(function(d){
     S.cache.lt=d;
-    var tabs=[['balances','أرصدة الإجازات'],['tickets','استحقاقات التذاكر'],['leaveLog','سجل الإجازات'],['ticketLog','سجل صرف التذاكر']];
+    var tabs=[['law','الأرصدة حسب نظام العمل'],['balances','أرصدة الإجازات (الجدول)'],['tickets','استحقاقات التذاكر'],['leaveLog','سجل الإجازات'],['ticketLog','سجل صرف التذاكر']];
     el.innerHTML='<div class="row between"><div><h2 class="pg">الإجازات والتذاكر</h2><p class="pg-sub">تُحتسب الأرصدة والاستحقاقات تلقائياً من الجدول</p></div>'+
       (isHR()?'<div class="row"><button class="btn primary" id="lt-add-l">+ تسجيل إجازة</button><button class="btn" id="lt-add-t">+ صرف تذكرة</button></div>':'')+'</div>'+
       '<div class="row"><div class="seg" id="lt-t">'+tabs.map(function(t,i){return '<button data-t="'+t[0]+'" class="'+(i?'':'on')+'">'+t[1]+'</button>';}).join('')+'</div><input class="inp" id="lt-q" placeholder="بحث..." style="max-width:260px"></div><div class="mt" id="lt-out"></div>';
-    var cur='balances';
+    var cur='law';
     function draw(){
+      if (cur==='law') { var bx=$('lt-out'); if (bx._draw) bx._draw(); else lvLawTab(bx); return; }
+      $('lt-out')._draw=null;
       var t=d[cur], q=norm($('lt-q').value);
       var rows=t.rows.filter(function(r){ return !q || norm(r.join(' ')).indexOf(q)>=0; });
       $('lt-out').innerHTML='<p class="note">'+rows.length+' صف</p>'+table(t.headers, rows, {max:620});
@@ -965,6 +986,7 @@ function wireEmpName(m, inId, outId){
     m.q('#'+outId).textContent = e ? ('✔ '+e.name+' — '+e.group) : (v?'لم يُعثر على هذا الرقم':'');
   });
 }
+function calDays(s, r, meta){ var n=0, d=s, g=0; while (d<r && g++<800){ if (!meta.holidays[d]) n++; d=addDays(d,1); } return n; }
 function workDays(s, r, meta){
   var n=0, d=s, g=0;
   while (d<r && g++<800){ var wd=(new Date(utc(d)).getUTCDay()+6)%7; if (meta.weekend.charAt(wd)!=='1' && !meta.holidays[d]) n++; d=addDays(d,1); }
@@ -1093,7 +1115,7 @@ function loadLic(){ var c=$('lic-card'); if (!c) return; call('licInfo').then(fu
   var b=$('lic-ok'); if (b) b.onclick=function(){ busy(b,true); call('licSave',{key:$('lic-k').value}).then(function(L2){ toast('✅ فُعّل الترخيص: '+L2.plan); loadLic(); }).catch(function(e){ busy(b,false); toast(e.message,true); }); }; }).catch(function(e){ c.innerHTML='<div class="err">'+esc(e.message)+'</div>'; }); }
 function vSettings(el){
   return call('getSettings').then(function(list){
-    var groups=[['عام',['اسم الشركة','اسم النظام','اللون الرئيسي','بادئة الرقم الوظيفي']],['الرسائل والتجربة',['وضع التجربة','بريد مدير النظام','بريد إشعارات HR']],['الطلبات والدخول',['السماح للموظفين بتقديم طلبات','موافقة الإجازات','مدة الجلسة (ساعات)']],['نطاقات',['مستبعدون من نطاقات']],['الرواتب ونهاية الخدمة',['نسبة التأمينات - النظام القديم %','نسبة التأمينات - النظام الجديد %','الحد الأعلى لأجر التأمينات','خصم الغياب والتأخير من الحضور','ساعات العمل اليومية','أجر نهاية الخدمة','أجر رصيد الإجازات']],['الحضور والانصراف',['تفعيل الحضور والانصراف','بداية الدوام','نهاية الدوام','سماحية التأخير (دقائق)','منع التسجيل خارج النطاق','أقصى دقة مقبولة للموقع (متر)','ربط الموظف بمكان عمله']],['الاستئذان والمأموريات والإضافي',['تفعيل الاستئذان','رصيد الاستئذان الشهري (ساعات)','تفعيل المأموريات','تفعيل العمل الإضافي','أيام الشهر لحساب أجر الساعة','خصم التأخير']],['طلبات الخدمة',['تفعيل طلبات الخدمة','طلبات الخدمة تمر على المدير المباشر']],['الجزاءات',['أجر احتساب الجزاءات','مدة احتساب تكرار المخالفة (يوم)','الحد الأقصى لخصم الجزاءات شهرياً (أيام)','حصة الشركة في التأمينات - النظام القديم %','حصة الشركة في التأمينات - النظام الجديد %','الأخطار المهنية لغير السعوديين %','احتساب مخصص نهاية الخدمة في التكلفة']],['تقييم الأداء',['تفعيل تقييم الأداء','مدة فترة التجربة (يوم)','تنبيه تقييم التجربة قبل (يوم)','تنبيه التقييم السنوي قبل (يوم)','تذكير المقيّم كل (يوم)','يُعد التقييم متأخراً بعد (يوم)']]];
+    var groups=[['عام',['اسم الشركة','اسم النظام','اللون الرئيسي','بادئة الرقم الوظيفي']],['الرسائل والتجربة',['وضع التجربة','بريد مدير النظام','بريد إشعارات HR']],['الطلبات والدخول',['السماح للموظفين بتقديم طلبات','موافقة الإجازات','مدة الجلسة (ساعات)']],['نطاقات',['مستبعدون من نطاقات']],['الرواتب ونهاية الخدمة',['نسبة التأمينات - النظام القديم %','نسبة التأمينات - النظام الجديد %','الحد الأعلى لأجر التأمينات','خصم الغياب والتأخير من الحضور','ساعات العمل اليومية','أجر نهاية الخدمة','أجر رصيد الإجازات']],['الحضور والانصراف',['تفعيل الحضور والانصراف','بداية الدوام','نهاية الدوام','سماحية التأخير (دقائق)','منع التسجيل خارج النطاق','أقصى دقة مقبولة للموقع (متر)','ربط الموظف بمكان عمله']],['الاستئذان والمأموريات والإضافي',['تفعيل الاستئذان','رصيد الاستئذان الشهري (ساعات)','تفعيل المأموريات','تفعيل العمل الإضافي','أيام الشهر لحساب أجر الساعة','خصم التأخير']],['طلبات الخدمة',['تفعيل طلبات الخدمة','طلبات الخدمة تمر على المدير المباشر']],['الإجازات حسب نظام العمل',['رصيد الإجازة السنوية','طريقة احتساب الإجازة السنوية','الإجازة السنوية - أقل من 5 سنوات (يوم)','الإجازة السنوية - 5 سنوات فأكثر (يوم)','العطلة الأسبوعية','السماح بتجاوز رصيد الإجازة السنوية']],['الجزاءات',['أجر احتساب الجزاءات','مدة احتساب تكرار المخالفة (يوم)','الحد الأقصى لخصم الجزاءات شهرياً (أيام)','حصة الشركة في التأمينات - النظام القديم %','حصة الشركة في التأمينات - النظام الجديد %','الأخطار المهنية لغير السعوديين %','احتساب مخصص نهاية الخدمة في التكلفة']],['تقييم الأداء',['تفعيل تقييم الأداء','مدة فترة التجربة (يوم)','تنبيه تقييم التجربة قبل (يوم)','تنبيه التقييم السنوي قبل (يوم)','تذكير المقيّم كل (يوم)','يُعد التقييم متأخراً بعد (يوم)']]];
     var used={}, h='<h2 class="pg">الإعدادات</h2><p class="pg-sub">تُحفظ التغييرات في ورقة «⚙️ إعدادات النظام» وتُطبَّق فوراً</p><div id="st-err"></div>';
     function field(it){
       used[it.k]=1; var id='set-'+Object.keys(used).length, inp;
@@ -1113,9 +1135,10 @@ function vSettings(el){
       '<div class="row mt" style="align-items:flex-start"><img id="sh-qr" alt="QR" width="160" height="160" style="border-radius:12px;background:#fff;padding:8px;border:1px solid var(--line)"><p class="note">امسح هذا الرمز بكاميرا الجوال لفتح البوابة مباشرة.</p></div></div>'+h;
     h+='<div class="mt"><button class="btn primary" id="st-save">💾 حفظ الإعدادات</button></div>';
     h+='<div class="card mt"><div class="row between"><h3 style="margin:0">🔐 الصلاحيات</h3><button class="btn sm primary" id="pm-add">+ إضافة</button></div><p class="note">HR = كل الصلاحيات · مطّلع = يطّلع على كل شيء دون تعديل. لا حاجة لإضافة الموظفين العاديين هنا، ويُحدَّد المدير المباشر من ملف الموظف.</p><div id="pm-list">'+spin()+'</div></div>';
+    h+='<div class="card mt"><div class="row between"><h3 style="margin:0">📅 التقارير المجدولة</h3><button class="btn sm primary" id="sc-add">+ إضافة</button></div><p class="note">تُرسل تلقائياً بالبريد حسب التكرار (مع أول استخدام للبوابة في يومها). «مديرو الأقسام» تُحدَّد من «الهيكل التنظيمي ← الأقسام».</p><div id="sc-list">'+spin()+'</div></div>';
     h+='<div class="card mt" id="lic-card"><h3>🔑 الترخيص</h3>'+spin()+'</div>';
     el.innerHTML=h;
-    loadPerms(); loadLic();
+    loadPerms(); loadLic(); loadSched();
     if (shareUrl) {
       $('sh-copy').onclick=function(){ var i=$('sh-url'); i.select(); try { navigator.clipboard.writeText(shareUrl).then(function(){toast('✅ نُسخ الرابط');},function(){ document.execCommand('copy'); toast('✅ نُسخ'); }); } catch(e){ document.execCommand('copy'); toast('✅ نُسخ'); } };
       $('sh-qr').src='https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=0&data='+encodeURIComponent(shareUrl);
@@ -1162,7 +1185,7 @@ function vTeam(el){
     }).join('')+'</div></div>';
     if (d.sr && d.sr.length) h+='<div class="card mt"><h3>طلبات خدمة بانتظار موافقتك ('+d.sr.length+')</h3><div class="list">'+d.sr.map(function(r){ return srCard(r,'<button class="btn sm ok" data-smok="'+esc(r.no)+'">✓ موافقة</button><button class="btn sm danger" data-smno="'+esc(r.no)+'">✕ رفض</button>'); }).join('')+'</div></div>';
     if (d.att) h+='<div class="card mt"><h3>حضور الفريق اليوم</h3>'+table(['الموظف','الحالة','الدخول','الخروج','التأخير'], d.att.map(function(x){ return [x.name, x.st+(x.leave?' ('+x.leave+')':''), x.inT||'—', x.outT||'—', x.late?x.late+' د':'—']; }))+'</div>';
-    h+='<div class="card mt"><h3>الفريق</h3>'+table(['الموظف','المهنة','مكان العمل','رصيد الإجازة'], d.members.map(function(x){ return [x.name,x.job,x.site,x.bal===undefined?'—':x.bal]; }))+'</div>';
+    h+='<div class="card mt"><h3>الفريق</h3><div class="tbl-wrap"><table><thead><tr><th>الموظف</th><th>المهنة</th><th>القسم</th><th>رصيد الإجازة</th><th>المهام الوظيفية</th><th></th></tr></thead><tbody>'+d.members.map(function(x){ return '<tr><td>'+esc(x.name)+'</td><td>'+esc(x.job||'')+'</td><td>'+esc(x.dept||'—')+'</td><td class="num">'+(x.bal===undefined||x.bal===null||x.bal===''?'—':num(x.bal))+'</td><td>'+jtBadge(x.jt)+(x.jtN?' <span class="note">'+x.jtN+' مهمة</span>':'')+'</td><td><button class="btn sm" data-tjt="'+esc(x.id)+'" data-nm="'+esc(x.name)+'">📋 المهام</button> <button class="btn sm" data-tlv="'+esc(x.id)+'" data-nm="'+esc(x.name)+'">🗓️ الإجازات</button></td></tr>'; }).join('')+'</tbody></table></div></div>';
     h+='<div class="card mt"><h3>آخر الطلبات</h3>'+table(['رقم','الموظف','النوع','من','العودة','الحالة'], d.history.map(function(r){ return [r.no,r.name,r.type,r.start,r.ret,r.st]; }), {empty:'لا يوجد'})+'</div>';
     el.innerHTML=h;
     el.querySelectorAll('[data-evf]').forEach(function(b){ b.onclick=function(){ evFormModal(b.dataset.evf); }; });
@@ -1172,6 +1195,8 @@ function vTeam(el){
     el.querySelectorAll('[data-smno]').forEach(function(b){ b.onclick=function(){ srMgrDecide(b.dataset.smno,false); }; });
     el.querySelectorAll('[data-tmok]').forEach(function(b){ b.onclick=function(){ trMgrDecide(b.dataset.tmok,true); }; });
     el.querySelectorAll('[data-tmno]').forEach(function(b){ b.onclick=function(){ trMgrDecide(b.dataset.tmno,false); }; });
+    el.querySelectorAll('[data-tjt]').forEach(function(b){ b.onclick=function(){ jtModal(b.dataset.tjt, b.dataset.nm, function(){ go('team'); }); }; });
+    el.querySelectorAll('[data-tlv]').forEach(function(b){ b.onclick=function(){ lvEmpModal(b.dataset.tlv, b.dataset.nm); }; });
   });
 }
 function mgrDecide(no, ok){
@@ -1193,7 +1218,7 @@ function vMe(el){
   return call('me').then(function(p){
     if (!p) { el.innerHTML='<div class="empty">هذا الحساب غير مرتبط بملف موظف.</div>'; return; }
     S.cache.me=p;
-    el.innerHTML='<div class="row between"><div><h2 class="pg">أهلاً، '+esc(String(p.emp.name).split(' ')[0])+' 👋</h2><p class="pg-sub">ملفك لدى الموارد البشرية</p></div><button class="btn primary" data-go="leave">+ طلب إجازة</button></div><div class="card">'+profileHtml(p,true)+'</div>'+myEvalsCard(p.evals)+'<div id="me-fin"></div>';
+    el.innerHTML='<div class="row between"><div><h2 class="pg">أهلاً، '+esc(String(p.emp.name).split(' ')[0])+' 👋</h2><p class="pg-sub">ملفك لدى الموارد البشرية</p></div><button class="btn primary" data-go="leave">+ طلب إجازة</button></div><div class="card">'+profileHtml(p,true)+'</div>'+'<div class="card mt"><div class="row between"><h3 style="margin:0">📋 مهامي الوظيفية</h3>'+(p.dept?'<span class="b b-blue">'+esc(p.dept)+'</span>':'')+'</div>'+jtOl(p.tasks)+'</div>'+myEvalsCard(p.evals)+'<div id="me-fin"></div>';
     bindCommon(el); bindMyEvals(el, p.evals||[]);
     call('myFinance').then(function(f){ var b=$('me-fin'); if (!b) return;
       b.innerHTML='<div class="card mt"><div class="row between"><h3 style="margin:0">💳 سلفي</h3><button class="btn sm primary" id="me-loan">+ طلب سلفة</button></div>'+(f.loans.length?table(['الرقم','المبلغ','القسط الشهري','المتبقي','الحالة'], f.loans.map(function(l){ return [l.no, money(l.amt), money(l.inst), money(l.rem), l.st]; })):'<p class="note">لا توجد سلف.</p>')+'</div>'+
@@ -1216,20 +1241,23 @@ function vLeave(el){
       '<div class="fgrid"><div class="field"><label>أول يوم إجازة <span class="req">*</span></label><input type="date" class="inp" id="lv-s"></div><div class="field"><label>أول يوم عودة إلى العمل <span class="req">*</span></label><input type="date" class="inp" id="lv-r"></div></div>'+
       '<div class="result" id="lv-calc" style="margin-top:0;margin-bottom:14px">اختر التواريخ لاحتساب أيام العمل</div>'+
       '<div class="field"><label>ملاحظات (اختياري)</label><textarea class="inp" id="lv-n" placeholder="سبب الإجازة أو أي تفاصيل"></textarea></div>'+
-      '<button class="btn primary block" id="lv-go">إرسال الطلب</button></div>';
+      '<button class="btn primary block" id="lv-go">إرسال الطلب</button></div><div id="lv-law" class="mt" style="max-width:900px"></div>';
     function upd(){
       var s=$('lv-s').value, rt=$('lv-r').value, out=$('lv-calc');
       if (!s||!rt) { out.textContent='اختر التواريخ لاحتساب أيام العمل'; return; }
       if (rt<=s) { out.innerHTML='<span style="color:var(--red)">يجب أن يكون تاريخ العودة بعد أول يوم إجازة</span>'; return; }
-      var n=workDays(s,rt,meta), hol=[]; for (var d=s; d<rt; d=addDays(d,1)) if (meta.holidays[d]) hol.push(d);
+      var ty=$('lv-t').value, rl=null; Object.keys(meta.rules||{}).forEach(function(k){ if (norm(ty).indexOf(norm(k))>=0) rl=meta.rules[k]; });
+      var cal=rl&&rl.cal?true:!!meta.cal;
+      var n=cal?calDays(s,rt,meta):workDays(s,rt,meta), hol=[]; for (var d=s; d<rt; d=addDays(d,1)) if (meta.holidays[d]) hol.push(d);
       var after = b && $('lv-t').value.indexOf('سنوي')>=0 ? (Number(b.today)-n) : null;
-      out.innerHTML='<b class="big">'+n+'</b> يوم عمل'+(hol.length?'<div class="note">بدون '+hol.length+' يوم إجازة رسمية</div>':'')+(after!==null?'<div class="note">الرصيد بعد الإجازة تقريباً: <b style="color:'+(after<0?'var(--red)':'inherit')+'">'+num(after)+'</b></div>':'');
+      out.innerHTML='<b class="big">'+n+'</b> '+(cal?'يوم':'يوم عمل')+(rl&&rl.max?'<div class="note">الحد حسب النظام: '+rl.max+' يوم'+(rl.per==='once'?' (مرة واحدة طوال الخدمة)':'')+' — '+esc(rl.art)+'</div>':'')+(rl&&rl.sick?'<div class="note">المرضية (المادة 117): أول 30 يوماً بأجر كامل خلال السنة، ثم 60 بثلاثة أرباع الأجر، ثم 30 بدون أجر.</div>':'')+(hol.length?'<div class="note">بدون '+hol.length+' يوم إجازة رسمية</div>':'')+(after!==null?'<div class="note">الرصيد بعد الإجازة تقريباً: <b style="color:'+(after<0?'var(--red)':'inherit')+'">'+num(after)+'</b></div>':'');
     }
     ['lv-s','lv-r','lv-t'].forEach(function(i){ $(i).addEventListener('input',upd); });
+    if (meta.sys && me) call('myLeave').then(function(k){ var bx=$('lv-law'); if (bx) bx.innerHTML='<h3>رصيدي حسب نظام العمل</h3>'+lvSummaryHtml(k,true); }).catch(function(){});
     $('lv-go').onclick=function(){
       var btn=this; busy(btn,true); $('lv-err').innerHTML='';
       call('submitLeave',{type:$('lv-t').value,start:$('lv-s').value,ret:$('lv-r').value,note:$('lv-n').value}).then(function(r){
-        busy(btn,false); toast(r.to==='mgr' ? ('✅ أُرسل الطلب '+r.no+' إلى مديرك '+r.mgr) : ('✅ أُرسل الطلب '+r.no+' إلى الموارد البشرية')); go('myreq');
+        busy(btn,false); toast((r.to==='mgr' ? ('✅ أُرسل الطلب '+r.no+' إلى مديرك '+r.mgr) : ('✅ أُرسل الطلب '+r.no+' إلى الموارد البشرية'))+(r.warn?' — '+r.warn:'')); go('myreq');
       }).catch(function(e){ busy(btn,false); $('lv-err').innerHTML='<div class="err">'+esc(e.message)+'</div>'; });
     };
   });
@@ -2393,6 +2421,190 @@ function empArchiveBox(box, id){
       var up=box.querySelector('#ea-up'); if (up) up.onclick=function(){ var b=this; busy(b,true); readFile(box.querySelector('#ea-f')).then(function(f){ if (!f) throw new Error('اختر ملفاً.'); return call('empArchiveAdd',{id:id,file:f,label:box.querySelector('#ea-l').value}); }).then(function(){ toast('✅ رُفع الملف'); load(); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
     }).catch(function(e){ box.innerHTML='<div class="sec-t">الأرشيف الإلكتروني</div><div class="err">'+esc(e.message)+'</div>'; });
   }
+}
+
+/* ============ الإجازات حسب نظام العمل ============ */
+function lvSummaryHtml(k, full){
+  var h='';
+  if (!k.start) return '<div class="banner">تاريخ بداية استحقاق الإجازة غير مسجل في «أرصدة الإجازات»، فلا يمكن احتساب الرصيد.</div>';
+  h+='<div class="grid g-kpi">'+kpi('الرصيد حتى اليوم',num(k.today),k.unit,null,k.today<0?'var(--red)':'var(--green)')+kpi('الرصيد حتى 31-12',num(k.yearEnd),k.unit,null)+
+    kpi('المستحق السنوي',k.rate,k.unit+' — '+(k.years>=5?'5 سنوات فأكثر':'أقل من 5 سنوات'),null,'var(--brand)')+kpi('مدة الخدمة',num(k.years),'سنة منذ '+esc(k.start),null)+'</div>';
+  h+='<p class="note">المستحق حتى اليوم '+num(k.accrued)+' − المستخدم '+num(k.used)+(k.pre?' (منها '+num(k.pre)+' مخصومة سابقاً)':'')+(k.back?' + مسترد '+num(k.back):'')+'. الإجازات المعتمدة القادمة محسوبة ضمن المستخدم. حسب المادة 109 من نظام العمل.</p>';
+  var s=k.sick;
+  h+='<div class="card mt"><h3>الإجازة المرضية خلال آخر 12 شهراً (المادة 117)</h3><div class="kv"><div><dt>المستخدم</dt><dd>'+s.used+' يوم</dd></div><div><dt>بأجر كامل (30)</dt><dd>'+s.full+'</dd></div><div><dt>بثلاثة أرباع الأجر (60)</dt><dd>'+s.part+'</dd></div><div><dt>بدون أجر (30)</dt><dd>'+s.unpaid+'</dd></div></div>'+(s.over?'<div class="banner mt-s">تجاوز 120 يوماً مرضياً خلال السنة.</div>':'')+'</div>';
+  var R=k.rules||{}, rows=Object.keys(R).filter(function(x){return R[x].max;}).map(function(x){ var u=k.types[x]||{year:0,ever:0,count:0}; return [x, R[x].max+' يوم'+(R[x].per==='once'?' (مرة واحدة)':' لكل مناسبة'), R[x].per==='once'?(u.count?'حصل عليها':'—'):(u.year?u.year+' يوم هذه السنة':'—'), R[x].art+(R[x].minYears?' · بعد '+R[x].minYears+' سنتين خدمة':'')]; });
+  if (rows.length) h+='<div class="card mt"><h3>الإجازات الخاصة حسب النظام</h3>'+table(['النوع','الحد','الاستخدام','المرجع'],rows)+'</div>';
+  if (full && k.hist && k.hist.length) h+='<div class="card mt"><h3>الرصيد السنوي حسب السنوات</h3>'+table(['السنة','المعدل','المستحق','المستخدم'],k.hist.slice().reverse().map(function(x){return [x.year,x.rate,num(x.accrued),num(x.used)];}))+'</div>';
+  if (full && k.list && k.list.length) h+='<div class="card mt"><h3>آخر الإجازات المعتمدة</h3>'+table(['النوع','من','العودة','الأيام'],k.list.slice(0,15).map(function(x){return [x.type,x.start,x.ret,x.days];}))+'</div>';
+  return h;
+}
+function lvEmpModal(id, name){
+  var m=modal('إجازات '+(name||''), spin(), '', 'lg');
+  call('myLeave',{id:id}).then(function(k){ m.q('.md-b').innerHTML=lvSummaryHtml(k,true); }).catch(function(e){ m.q('.md-b').innerHTML='<div class="err">'+esc(e.message)+'</div>'; });
+}
+function lvLawTab(box){
+  box.innerHTML=spin();
+  call('leaveBalances').then(function(d){
+    var c=d.cfg;
+    var head='<p class="note">محسوبة حسب نظام العمل: '+c.r1+' '+c.unit+' سنوياً، و'+c.r2+' بعد 5 سنوات خدمة (المادة 109). الإجازات الرسمية لا تُخصم'+(c.cal?'.':'، ولا العطلة الأسبوعية.')+' تقدر تغيّر طريقة الاحتساب من الإعدادات.'+(c.sys?'':' <b>ملاحظة: الإعدادات حالياً على «من جدول الأرصدة»، فالرصيد الظاهر للموظفين من الجدول.</b>')+'</p>';
+    function draw(){
+      var q=norm(($('lt-q')||{}).value||'');
+      var L=d.list.filter(function(x){ return !q||norm(x.name+' '+x.id+' '+x.site).indexOf(q)>=0; });
+      box.innerHTML=head+'<div class="row"><span class="note">'+L.length+' موظف</span><span class="grow"></span><button class="btn sm" id="lb-csv">⬇️ تنزيل CSV</button></div><div class="tbl-wrap mt-s" style="max-height:620px"><table><thead><tr><th>الموظف</th><th>بداية الاستحقاق</th><th>الخدمة (سنة)</th><th>المعدل</th><th>المستحق حتى اليوم</th><th>المستخدم</th><th>الرصيد حتى اليوم</th><th>الرصيد حتى 31-12</th><th>مرضية (12 شهراً)</th><th>رصيد الجدول</th></tr></thead><tbody>'+
+        L.map(function(x){ return '<tr><td><a href="#" data-lve="'+esc(x.id)+'">'+esc(x.name)+'</a></td><td>'+esc(x.start||'—')+'</td><td class="num">'+num(x.years)+'</td><td class="num">'+x.rate+'</td><td class="num">'+num(x.accrued)+'</td><td class="num">'+num(x.used)+'</td><td class="num"><b style="color:'+(x.today<0?'var(--red)':'inherit')+'">'+(x.start?num(x.today):'—')+'</b></td><td class="num">'+(x.start?num(x.yearEnd):'—')+'</td><td class="num">'+(x.sick||0)+'</td><td class="num note">'+(x.sheet===''?'—':num(x.sheet))+'</td></tr>'; }).join('')+'</tbody></table></div>';
+      box.querySelectorAll('[data-lve]').forEach(function(a){ a.onclick=function(ev){ ev.preventDefault(); lvEmpModal(a.dataset.lve, a.textContent); }; });
+      $('lb-csv').onclick=function(){ csv('أرصدة-الإجازات-حسب-النظام.csv',['رقم الهوية','الاسم','بداية الاستحقاق','الخدمة','المعدل','المستحق حتى اليوم','المستخدم','الرصيد حتى اليوم','الرصيد حتى 31-12','مرضية','رصيد الجدول'], L.map(function(x){return [x.id,x.name,x.start,x.years,x.rate,x.accrued,x.used,x.today,x.yearEnd,x.sick,x.sheet];})); };
+    }
+    box._draw=draw; draw();
+  }).catch(function(e){ box.innerHTML='<div class="err">'+esc(e.message)+'</div>'; });
+}
+
+/* ============ الهيكل التنظيمي والأقسام ============ */
+function orgTreeHtml(d, q){
+  var by={}, kids={}, roots=[];
+  d.nodes.forEach(function(n){ by[n.id]=n; });
+  d.nodes.forEach(function(n){ if (n.mgr && by[n.mgr]) (kids[n.mgr]=kids[n.mgr]||[]).push(n); else roots.push(n); });
+  function sortL(L){ return L.sort(function(a,b){ return (kids[b.id]?1:0)-(kids[a.id]?1:0) || String(a.name).localeCompare(b.name,'ar'); }); }
+  var hit={};
+  if (q) d.nodes.forEach(function(n){ if (norm(n.name+' '+n.job+' '+n.dept+' '+n.no).indexOf(q)>=0){ var c=n, g=0; while (c && g++<60){ hit[c.id]=1; c=by[c.mgr]; } } });
+  function node(n, lvl){
+    if (q && !hit[n.id]) return '';
+    var ch=sortL(kids[n.id]||[]), mine=n.id===d.me, match=q&&norm(n.name+' '+n.job+' '+n.dept+' '+n.no).indexOf(q)>=0;
+    return '<li><div class="on-card'+(mine?' me':'')+(match?' hit':'')+'"'+(d.full?' data-oe="'+esc(n.id)+'"':'')+'><div class="av">'+esc(initials(n.name))+'</div><div class="main"><b>'+esc(n.name)+(mine?' <span class="b b-green">أنت</span>':'')+'</b><span>'+esc(n.job||'')+(n.dept?' · '+esc(n.dept):'')+'</span></div>'+(ch.length?'<span class="b b-gray" title="عدد المرؤوسين المباشرين">'+ch.length+'</span>':'')+'</div>'+(ch.length?'<ul>'+ch.map(function(c){ return node(c,lvl+1); }).join('')+'</ul>':'')+'</li>';
+  }
+  var r=sortL(roots), lone=r.filter(function(n){ return !kids[n.id]; }), top=r.filter(function(n){ return kids[n.id]; });
+  var h='<ul class="org">'+top.map(function(n){ return node(n,0); }).join('')+'</ul>';
+  if (lone.length && d.full) { var lh=lone.map(function(n){ return node(n,0); }).join(''); if (lh) h+='<div class="card mt"><h3>بدون مدير مباشر ولا مرؤوسين ('+lone.length+')</h3><p class="note">حدّد المدير المباشر من ملف الموظف ليظهر في الهيكل.</p><ul class="org flat">'+lh+'</ul></div>'; }
+  else if (lone.length) h+='<ul class="org">'+lone.map(function(n){ return node(n,0); }).join('')+'</ul>';
+  return h;
+}
+function vOrg(el){
+  return call('org').then(function(d){
+    var tabs=d.full?[['tree','الهيكل حسب المدير المباشر'],['depts','الأقسام']]:[];
+    el.innerHTML='<h2 class="pg">الهيكل التنظيمي</h2><p class="pg-sub">'+(d.full?d.nodes.length+' موظف · يُبنى الهيكل من «المدير المباشر» في ملف كل موظف':'سلسلة مديريك حتى المدير العام، ومن يتبعك')+'</p>'+
+      (d.full?'<div class="row"><div class="seg" id="og-t">'+tabs.map(function(t,i){ return '<button data-t="'+t[0]+'" class="'+(i?'':'on')+'">'+t[1]+'</button>'; }).join('')+'</div><input class="inp" id="og-q" placeholder="بحث بالاسم أو القسم..." style="max-width:260px"></div>':'')+'<div class="mt" id="og-out"></div>';
+    var cur='tree', out=$('og-out');
+    function draw(){
+      if (cur==='depts') return deptsTab(out);
+      var q=d.full?norm($('og-q').value):'';
+      out.innerHTML=d.nodes.length?'<div class="card org-wrap">'+orgTreeHtml(d,q)+'</div>':'<div class="empty">لا يوجد بيانات.</div>';
+      out.querySelectorAll('[data-oe]').forEach(function(b){ b.onclick=function(){ openEmp(b.dataset.oe); }; });
+    }
+    if (d.full) {
+      $('og-t').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ $('og-t').querySelectorAll('button').forEach(function(x){ x.classList.toggle('on',x===b); }); cur=b.dataset.t; $('og-q').style.display=cur==='tree'?'':'none'; draw(); }; });
+      $('og-q').addEventListener('input', function(){ if (cur==='tree') draw(); });
+    }
+    draw();
+  });
+}
+function deptsTab(box){
+  box.innerHTML=spin();
+  call('deptList').then(function(d){
+    var hr=isHR();
+    var h='<div class="row between"><p class="note" style="margin:0">'+d.depts.length+' قسم · '+(d.none?'<b style="color:var(--orange)">'+d.none+' موظف بدون قسم</b>':'كل الموظفين موزعين على أقسام')+'</p>'+(hr?'<button class="btn primary sm" id="dp-add">+ قسم جديد</button>':'')+'</div>';
+    h+='<div class="tbl-wrap mt-s"><table><thead><tr><th>القسم</th><th>مدير القسم</th><th>يتبع</th><th>الموظفين</th><th>مع الأقسام الفرعية</th>'+(hr?'<th></th>':'')+'</tr></thead><tbody>'+
+      (d.depts.length?d.depts.map(function(x,i){ return '<tr><td><b>'+esc(x.name)+'</b>'+(x.note?'<div class="note">'+esc(x.note)+'</div>':'')+'</td><td>'+esc(x.mgrName||'—')+'</td><td>'+esc(x.parent||'—')+'</td><td class="num">'+x.count+'</td><td class="num">'+x.total+'</td>'+(hr?'<td><button class="btn sm" data-de="'+i+'">تعديل</button> <button class="btn sm danger" data-dd="'+i+'">حذف</button></td>':'')+'</tr>'; }).join(''):'<tr><td colspan="6" class="empty">لا توجد أقسام بعد. ابدأ بـ «+ قسم جديد».</td></tr>')+'</tbody></table></div>';
+    if (hr && d.depts.length) h+='<div class="card mt"><h3>توزيع الموظفين على الأقسام</h3><div class="row"><select class="inp" id="dp-f" style="max-width:220px"><option value="*">كل الموظفين</option><option value="">بدون قسم</option>'+d.depts.map(function(x){ return '<option>'+esc(x.name)+'</option>'; }).join('')+'</select><input class="inp" id="dp-q" placeholder="بحث..." style="max-width:200px"><span class="grow"></span><span class="note" id="dp-n">0 محدد</span><select class="inp" id="dp-to" style="max-width:200px"><option value="">— نقل إلى قسم —</option>'+d.depts.map(function(x){ return '<option>'+esc(x.name)+'</option>'; }).join('')+'<option value="__none">(إزالة القسم)</option></select><button class="btn primary sm" id="dp-mv">نقل المحدد</button></div><div class="tbl-wrap mt-s" style="max-height:480px" id="dp-list"></div></div>';
+    box.innerHTML=h;
+    if (!hr) return;
+    $('dp-add').onclick=function(){ deptForm(null, d); };
+    box.querySelectorAll('[data-de]').forEach(function(b){ b.onclick=function(){ deptForm(d.depts[+b.dataset.de], d); }; });
+    box.querySelectorAll('[data-dd]').forEach(function(b){ b.onclick=function(){ var x=d.depts[+b.dataset.dd]; if (!confirm('حذف قسم «'+x.name+'»؟')) return; call('deptDelete',{name:x.name}).then(function(){ toast('✅ حُذف القسم'); deptsTab(box); }).catch(function(e){ toast(e.message,true); }); }; });
+    if (!d.depts.length) return;
+    var sel={};
+    function list(){
+      var f=$('dp-f').value, q=norm($('dp-q').value);
+      var L=d.emps.filter(function(e){ return (f==='*'||e.dept===f) && (!q||norm(e.name+' '+e.job+' '+e.no).indexOf(q)>=0); });
+      $('dp-list').innerHTML='<table><thead><tr><th><input type="checkbox" id="dp-all"></th><th>الموظف</th><th>المهنة</th><th>القسم الحالي</th><th>المدير المباشر</th></tr></thead><tbody>'+L.map(function(e){ return '<tr><td><input type="checkbox" data-ds="'+esc(e.id)+'"'+(sel[e.id]?' checked':'')+'></td><td>'+esc(e.name)+'</td><td>'+esc(e.job||'')+'</td><td>'+(e.dept?esc(e.dept):'<span class="b b-orange">بدون</span>')+'</td><td>'+esc(e.mgr||'—')+'</td></tr>'; }).join('')+'</tbody></table>';
+      $('dp-all').onchange=function(){ var on=this.checked; L.forEach(function(e){ if (on) sel[e.id]=1; else delete sel[e.id]; }); list(); };
+      $('dp-list').querySelectorAll('[data-ds]').forEach(function(c){ c.onchange=function(){ if (c.checked) sel[c.dataset.ds]=1; else delete sel[c.dataset.ds]; cnt(); }; });
+      cnt();
+    }
+    function cnt(){ $('dp-n').textContent=Object.keys(sel).length+' محدد'; }
+    $('dp-f').onchange=list; $('dp-q').oninput=list;
+    $('dp-mv').onclick=function(){ var ids=Object.keys(sel), to=$('dp-to').value; if (!ids.length) return toast('حدّد موظفين أولاً',true); if (!to) return toast('اختر القسم',true); var b=this; busy(b,true);
+      call('setDept',{ids:ids,dept:to==='__none'?'':to}).then(function(r){ toast('✅ نُقل '+r.n+' موظف'); deptsTab(box); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+    list();
+  }).catch(function(e){ box.innerHTML='<div class="err">'+esc(e.message)+'</div>'; });
+}
+function deptForm(x, d){
+  var opts=d.emps.map(function(e){ return '<option value="'+esc(e.id)+'"'+(x&&x.mgr===e.id?' selected':'')+'>'+esc(e.name)+'</option>'; }).join('');
+  var m=modal(x?'تعديل قسم':'قسم جديد',
+    '<div class="field"><label>اسم القسم <span class="req">*</span></label><input class="inp" id="df-n" value="'+esc(x?x.name:'')+'" placeholder="مثلاً: المبيعات"></div>'+
+    '<div class="field"><label>مدير القسم</label><select class="inp" id="df-m"><option value="">— بدون —</option>'+opts+'</select><div class="note">يستلم التقرير الشهري لإجازات وأرصدة موظفي قسمه.</div></div>'+
+    '<div class="field"><label>يتبع قسم</label><select class="inp" id="df-p"><option value="">— قسم رئيسي —</option>'+d.depts.filter(function(o){ return !x||o.name!==x.name; }).map(function(o){ return '<option'+(x&&x.parent===o.name?' selected':'')+'>'+esc(o.name)+'</option>'; }).join('')+'</select></div>'+
+    '<div class="field"><label>ملاحظات</label><input class="inp" id="df-note" value="'+esc(x?x.note:'')+'"></div>',
+    '<button class="btn primary" id="df-ok">حفظ</button><button class="btn" id="df-c">إلغاء</button>','sm');
+  m.q('#df-c').onclick=m.close;
+  m.q('#df-ok').onclick=function(){ var b=this; busy(b,true);
+    call('deptSave',{old:x?x.name:'',name:m.q('#df-n').value,mgr:m.q('#df-m').value,parent:m.q('#df-p').value,note:m.q('#df-note').value}).then(function(){ m.close(); toast('✅ تم الحفظ'); var bx=$('og-out'); if (bx) deptsTab(bx); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+}
+
+/* ============ المهام الوظيفية ============ */
+function jtBadge(st){ return st==='بانتظار اعتماد HR'?'<span class="b b-orange">'+esc(st)+'</span>':st==='معتمدة'?'<span class="b b-green">معتمدة</span>':st==='مرفوضة'?'<span class="b b-red">تحتاج تعديل</span>':'<span class="b b-gray">لم تُحدد</span>'; }
+function jtOl(L){ return L&&L.length?'<ol class="jt-ol">'+L.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ol>':'<p class="note">لم تُحدد مهام بعد.</p>'; }
+function jtModal(id, name, after){
+  var m=modal('المهام الوظيفية — '+(name||''), spin(), ' ', 'lg');
+  call('jobTasks',{id:id}).then(function(k){
+    var h='<div class="row between"><div class="note">'+esc([k.job,k.dept].filter(Boolean).join(' · '))+'</div>'+jtBadge(k.st)+'</div>';
+    h+='<div class="card mt"><h3>المهام المعتمدة'+(k.okAt?' <span class="note">— '+esc(k.okAt)+' بواسطة '+esc(k.okBy)+'</span>':'')+'</h3>'+jtOl(k.ok)+'</div>';
+    if (k.st==='بانتظار اعتماد HR') h+='<div class="card mt" style="border-color:var(--orange)"><h3>المهام المقترحة من '+esc(k.propName)+' <span class="note">— '+esc(k.propAt)+'</span></h3>'+jtOl(k.prop)+'</div>';
+    if (k.st==='مرفوضة' && k.note) h+='<div class="banner mt">ملاحظة الموارد البشرية: '+esc(k.note)+'</div>';
+    if (k.canEdit) h+='<div class="field mt"><label>'+(k.isHr?'تعديل المهام (تُعتمد مباشرة)':'تعديل المهام (تُرسل للموارد البشرية للاعتماد)')+'</label><textarea class="inp" id="jt-t" rows="9" placeholder="كل مهمة في سطر">'+esc((k.prop&&k.prop.length?k.prop:k.ok).join('\n'))+'</textarea><div class="note">اكتب كل مهمة في سطر مستقل.</div></div>';
+    if (k.isHr && k.st==='بانتظار اعتماد HR') h+='<div class="field"><label>ملاحظات (مطلوبة عند الرفض)</label><input class="inp" id="jt-n"></div>';
+    m.q('.md-b').innerHTML=h;
+    var f='';
+    if (k.isHr && k.st==='بانتظار اعتماد HR') f+='<button class="btn ok" id="jt-ap">✓ اعتماد المقترح</button><button class="btn danger" id="jt-rj">✕ رفض</button>';
+    if (k.canEdit) f+='<button class="btn primary" id="jt-sv">'+(k.isHr?'💾 حفظ واعتماد':'📤 إرسال للاعتماد')+'</button>';
+    f+='<button class="btn" id="jt-c">إغلاق</button>';
+    m.q('.md-f').innerHTML=f;
+    m.q('#jt-c').onclick=m.close;
+    function done(msg){ m.close(); toast(msg); if (after) after(); }
+    var sv=m.q('#jt-sv'); if (sv) sv.onclick=function(){ var b=this; busy(b,true); call('jtSave',{id:id,tasks:m.q('#jt-t').value}).then(function(r){ done(r.st==='معتمدة'?'✅ اعتُمدت المهام':'✅ أُرسلت للموارد البشرية للاعتماد'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+    var ap=m.q('#jt-ap'); if (ap) ap.onclick=function(){ var b=this; busy(b,true); call('jtDecide',{id:id,approve:true,note:m.q('#jt-n').value}).then(function(){ done('✅ اعتُمدت المهام'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+    var rj=m.q('#jt-rj'); if (rj) rj.onclick=function(){ var n=m.q('#jt-n').value.trim(); if (!n) return toast('اكتب سبب الرفض',true); var b=this; busy(b,true); call('jtDecide',{id:id,approve:false,note:n}).then(function(){ done('أُعيدت للمدير للتعديل'); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+  }).catch(function(e){ m.q('.md-b').innerHTML='<div class="err">'+esc(e.message)+'</div>'; });
+}
+function vJt(el){
+  return call('jtList').then(function(d){
+    el.innerHTML='<h2 class="pg">المهام الوظيفية</h2><p class="pg-sub">يحدّثها المدير المباشر من «فريقي»، وتعتمدها الموارد البشرية · '+(d.pend?'<b style="color:var(--orange)">'+d.pend+' بانتظار اعتمادك</b>':'لا يوجد ما ينتظر الاعتماد')+'</p>'+
+      '<div class="row"><div class="seg" id="jt-f"><button data-f="" class="on">الكل</button><button data-f="بانتظار اعتماد HR">بانتظار الاعتماد</button><button data-f="معتمدة">معتمدة</button><button data-f="-">لم تُحدد</button></div><input class="inp" id="jt-q" placeholder="بحث..." style="max-width:240px"></div><div class="mt" id="jt-out"></div>';
+    var f='';
+    function draw(){
+      var q=norm($('jt-q').value);
+      var L=d.list.filter(function(x){ return (!f || (f==='-'?!x.st:x.st===f)) && (!q||norm(x.name+' '+x.job+' '+x.dept).indexOf(q)>=0); });
+      $('jt-out').innerHTML='<div class="tbl-wrap"><table><thead><tr><th>الموظف</th><th>المهنة</th><th>القسم</th><th>عدد المهام المعتمدة</th><th>الحالة</th><th></th></tr></thead><tbody>'+L.map(function(x){ return '<tr><td>'+esc(x.name)+'</td><td>'+esc(x.job||'')+'</td><td>'+esc(x.dept||'—')+'</td><td class="num">'+x.n+'</td><td>'+jtBadge(x.st)+'</td><td><button class="btn sm'+(x.st==='بانتظار اعتماد HR'?' primary':'')+'" data-jt="'+esc(x.id)+'">'+(x.st==='بانتظار اعتماد HR'?'مراجعة':'عرض')+'</button></td></tr>'; }).join('')+'</tbody></table></div>';
+      $('jt-out').querySelectorAll('[data-jt]').forEach(function(b){ b.onclick=function(){ var x=d.list.filter(function(y){ return y.id===b.dataset.jt; })[0]; jtModal(x.id, x.name, function(){ go('jt'); }); }; });
+    }
+    $('jt-f').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ $('jt-f').querySelectorAll('button').forEach(function(x){ x.classList.toggle('on',x===b); }); f=b.dataset.f; draw(); }; });
+    $('jt-q').oninput=draw;
+    draw();
+  });
+}
+
+/* ============ التقارير المجدولة (في الإعدادات) ============ */
+function loadSched(){
+  var box=$('sc-list'); if (!box) return;
+  call('schedList').then(function(d){
+    box.innerHTML=(d.list.length?'<div class="list">'+d.list.map(function(x,i){ return '<div class="item" style="flex-wrap:wrap"><div class="av">📅</div><div class="main"><b>'+esc(x.type)+'</b><span>'+esc(x.freq)+' · إلى: '+esc(x.to)+(x.email?' + '+esc(x.email):'')+' · آخر إرسال: '+esc(x.last||'لم يُرسل بعد')+'</span>'+(x.note?'<span class="note">'+esc(x.note)+'</span>':'')+'</div>'+(x.on?'<span class="b b-green">مفعّل</span>':'<span class="b b-gray">موقوف</span>')+'<div class="row" style="width:100%;justify-content:flex-end"><button class="btn sm" data-scv="'+i+'">👁️ معاينة</button><button class="btn sm" data-scs="'+i+'">📤 إرسال الآن</button><button class="btn sm" data-sce="'+i+'">تعديل</button><button class="btn sm danger" data-scd="'+i+'">حذف</button></div></div>'; }).join('')+'</div>':'<p class="note">لا توجد تقارير مجدولة.</p>');
+    box.querySelectorAll('[data-sce]').forEach(function(b){ b.onclick=function(){ schedForm(d.list[+b.dataset.sce], d); }; });
+    box.querySelectorAll('[data-scd]').forEach(function(b){ b.onclick=function(){ var x=d.list[+b.dataset.scd]; if (!confirm('حذف «'+x.type+'»؟')) return; call('schedDelete',{row:x.row}).then(function(){ toast('✅ حُذف'); loadSched(); }).catch(function(e){ toast(e.message,true); }); }; });
+    box.querySelectorAll('[data-scs]').forEach(function(b){ b.onclick=function(){ var x=d.list[+b.dataset.scs]; if (!confirm('إرسال «'+x.type+'» الآن إلى '+x.to+'؟')) return; busy(b,true); call('schedSend',{row:x.row}).then(function(r){ busy(b,false); var ok=r.filter(function(y){ return !y.err; }).length; toast(ok?('✅ أُرسل '+ok+' بريد'):'لا يوجد مستلمون أو بيانات للإرسال'+(x.to==='مديرو الأقسام'?' (حدّد مدير لكل قسم وبريده)':''), !ok); loadSched(); }).catch(function(e){ busy(b,false); toast(e.message,true); }); }; });
+    box.querySelectorAll('[data-scv]').forEach(function(b){ b.onclick=function(){ var x=d.list[+b.dataset.scv]; var m=modal('معاينة: '+x.type, spin(), '', 'lg'); call('schedSend',{row:x.row,preview:true}).then(function(r){ m.q('.md-b').innerHTML=r.length?r.slice(0,5).map(function(y){ return '<div class="card mt"><div class="note">إلى: '+esc(y.to)+' — '+esc(y.subject)+'</div><div class="sc-mail">'+y.html+'</div></div>'; }).join('')+(r.length>5?'<p class="note">و'+(r.length-5)+' رسائل أخرى.</p>':''):'<div class="empty">لا يوجد مستلمون لهذا التقرير.'+(x.to==='مديرو الأقسام'?' حدّد الأقسام ومديريها من «الهيكل التنظيمي ← الأقسام»، وتأكد من وجود بريد لكل مدير.':'')+'</div>'; }).catch(function(e){ m.q('.md-b').innerHTML='<div class="err">'+esc(e.message)+'</div>'; }); }; });
+    $('sc-add').onclick=function(){ schedForm(null, d); };
+  }).catch(function(e){ box.innerHTML='<div class="err">'+esc(e.message)+'</div>'; });
+}
+function schedForm(x, d){
+  function opts(L, v){ return L.map(function(o){ return '<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>'; }).join(''); }
+  var m=modal(x?'تعديل تقرير مجدول':'تقرير مجدول جديد',
+    '<div class="field"><label>التقرير</label><select class="inp" id="sf-t">'+opts(d.types,x&&x.type)+'</select></div>'+
+    '<div class="fgrid"><div class="field"><label>التكرار</label><select class="inp" id="sf-f">'+opts(d.freq,x&&x.freq)+'</select><div class="note">الشهري يُرسل أول الشهر عن الشهر السابق، والأسبوعي يوم الأحد.</div></div><div class="field"><label>المستلمون</label><select class="inp" id="sf-to">'+opts(d.to,x&&x.to)+'</select></div></div>'+
+    '<div class="field"><label>بريد إضافي (اختياري)</label><input class="inp" dir="ltr" id="sf-e" value="'+esc(x?x.email:'')+'" placeholder="gm@company.com"><div class="note">يستلم نسخة بكل الموظفين. أكثر من بريد: افصل بينها بفاصلة.</div></div>'+
+    '<div class="fgrid"><div class="field"><label>الحالة</label><select class="inp" id="sf-on"><option value="1">مفعّل</option><option value="0"'+(x&&!x.on?' selected':'')+'>موقوف</option></select></div><div class="field"><label>ملاحظات</label><input class="inp" id="sf-n" value="'+esc(x?x.note:'')+'"></div></div>',
+    '<button class="btn primary" id="sf-ok">حفظ</button><button class="btn" id="sf-c">إلغاء</button>','sm');
+  m.q('#sf-c').onclick=m.close;
+  m.q('#sf-ok').onclick=function(){ var b=this; busy(b,true);
+    call('schedSave',{row:x?x.row:null,type:m.q('#sf-t').value,freq:m.q('#sf-f').value,to:m.q('#sf-to').value,email:m.q('#sf-e').value,on:m.q('#sf-on').value==='1',note:m.q('#sf-n').value}).then(function(){ m.close(); toast('✅ تم الحفظ'); loadSched(); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
 }
 
 /* ============ البداية ============ */
