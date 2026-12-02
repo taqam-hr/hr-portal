@@ -36,6 +36,7 @@ assert 'fetch(url' in s
 # شاشة إعداد رابط الاتصال
 s = rep('<div id="login" class="login hidden">', '''<div id="setup" class="login hidden">
   <div class="box">
+    <div id="su-lang"></div>
     <div class="logo">⚙</div>
     <h1>ربط التطبيق</h1>
     <div class="sub">مرة واحدة فقط — الصق رابط تطبيق الويب الخاص بشركتك</div>
