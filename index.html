@@ -283,6 +283,23 @@ tbody tr:nth-child(even){background:color-mix(in srgb,var(--hover) 45%,transpare
 .card h3{line-height:1.5}
 .pg{letter-spacing:-.2px}
 @media (max-width:640px){ .emp-grid{grid-template-columns:1fr} }
+/* ===== المساعد ===== */
+.help-fab{position:fixed;left:18px;bottom:18px;z-index:40;width:54px;height:54px;border-radius:50%;border:0;background:var(--brand);color:#fff;font-size:24px;cursor:pointer;box-shadow:0 8px 24px rgba(15,23,42,.22);display:flex;align-items:center;justify-content:center}
+.help-fab:hover{transform:translateY(-2px)}
+.help-p{position:fixed;left:18px;bottom:84px;z-index:41;width:380px;max-width:calc(100vw - 24px);height:560px;max-height:calc(100vh - 120px);background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 50px rgba(15,23,42,.22);display:none;flex-direction:column;overflow:hidden}
+.help-p.open{display:flex}
+.help-h{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--brand);color:#fff}
+.help-h .note{color:rgba(255,255,255,.8);font-size:12px;flex:1}.help-h .md-x{color:#fff}
+.help-b{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.help-m{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.8;max-width:92%;align-self:flex-start}
+.help-m.me{align-self:flex-end;background:var(--brand-soft);border-color:transparent}
+.help-chips{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.help-chip{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 10px;text-align:start;cursor:pointer;font:inherit;font-size:13px;color:var(--ink)}
+.help-chip:hover{border-color:var(--brand);color:var(--brand)}
+.help-f{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line)}
+.help-f .inp{flex:1}
+@media (max-width:900px){ .help-fab{bottom:calc(76px + env(safe-area-inset-bottom));left:12px;width:48px;height:48px;font-size:21px} .help-p{left:12px;bottom:calc(132px + env(safe-area-inset-bottom));height:calc(100vh - 190px)} }
+@media print{ .help-fab,.help-p{display:none!important} }
 /* ===== الشعار ===== */
 .logo.has-img,.bp-logo.has-img{background:#fff!important;padding:5px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
 .logo.has-img img,.bp-logo.has-img img{width:100%;height:100%;object-fit:contain;display:block}
@@ -503,6 +520,7 @@ function verify(){
 }
 function logout(silent){
   if (S.token && !silent) call('logout').catch(function(){});
+  ['help-fab','help-p'].forEach(function(id){ var x=$(id); if (x) x.parentNode.removeChild(x); });
   S.token=null; S.user=null; S.cache={}; lsSet(LS_KEY,null); showLogin();
 }
 $('lg-send').onclick=sendCode; $('lg-go').onclick=verify; $('lg-pin-go').onclick=pinLogin;
@@ -594,6 +612,7 @@ var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','org','jt','docs','ass
 var NAV_SHORT={dash:'الرئيسية',emps:'الموظفين',reqs:'الطلبات',att:'الحضور',me:'ملفي',myatt:'حضوري',leave:'إجازة',myreq:'طلباتي',team:'فريقي',pay:'الرواتب'};
 function toggleSide(open){ $('side').classList.toggle('open',open); $('scrim').classList.toggle('open',open); }
 function startApp(){
+  if (!$('help-fab') && v22()) { var hf=document.createElement('button'); hf.id='help-fab'; hf.className='help-fab'; hf.title='المساعد'; hf.setAttribute('aria-label','المساعد'); hf.textContent='💬'; hf.onclick=helpOpen; document.body.appendChild(hf); }
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   var nm=S.user.name||S.user.uid, rl=S.user.role==='مطلع'?'مطلع (عرض فقط)':S.user.role;
   $('tp-user').textContent=nm; $('tp-role').textContent=rl; $('tp-user2').textContent=nm; $('tp-role2').textContent=rl; $('tp-av').textContent=initials(nm);
@@ -764,7 +783,7 @@ function renewDoc(d){
 function vEmps(el){
   return call('employees').then(function(list){
     S.cache.emps=list;
-    el.innerHTML='<div class="row between"><div><h2 class="pg">الموظفين</h2><p class="pg-sub">'+list.length+' موظف على رأس العمل</p></div>'+(isHR()?'<button class="btn primary" id="e-add">+ إضافة موظف</button>':'')+'</div>'+
+    el.innerHTML='<div class="row between"><div><h2 class="pg">الموظفين</h2><p class="pg-sub">'+list.length+' موظف على رأس العمل</p></div>'+(isHR()?'<div class="row">'+(v22()?'<button class="btn" id="e-imp">📥 استيراد من Excel</button>':'')+'<button class="btn primary" id="e-add">+ إضافة موظف</button></div>':'')+'</div>'+
       codesBanner(list)+'<div class="row"><input class="inp grow" id="e-q" placeholder="بحث بالاسم أو رقم الهوية أو المهنة أو مكان العمل..." style="max-width:420px"><div class="seg" id="e-g"><button class="on" data-g="">الكل</button><button data-g="مقيم">مقيمين</button><button data-g="سعودي">سعوديين</button></div></div><div class="mt list emp-grid" id="e-out"></div>';
     var g='';
     function draw(){
@@ -778,6 +797,7 @@ function vEmps(el){
     $('e-q').addEventListener('input',draw);
     $('e-g').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ g=b.dataset.g; $('e-g').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); draw(); }; });
     if ($('e-add')) $('e-add').onclick=addEmployeeForm;
+    if ($('e-imp')) $('e-imp').onclick=importModal;
     if ($('e-automgr')) $('e-automgr').onclick=function(){
       var b=this; busy(b,true);
       call('autoManagers').then(function(r){ busy(b,false);
@@ -2689,6 +2709,201 @@ function schedForm(x, d){
   m.q('#sf-c').onclick=m.close;
   m.q('#sf-ok').onclick=function(){ var b=this; busy(b,true);
     call('schedSave',{row:x?x.row:null,type:m.q('#sf-t').value,freq:m.q('#sf-f').value,to:m.q('#sf-to').value,email:m.q('#sf-e').value,on:m.q('#sf-on').value==='1',note:m.q('#sf-n').value}).then(function(){ m.close(); toast('✅ تم الحفظ'); loadSched(); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+}
+
+/* ============ استيراد الموظفين من Excel ============ */
+var IMP_PAY=[['basic','الراتب الأساسي'],['housing','بدل السكن'],['transport','بدل النقل'],['other','بدلات أخرى'],['iban','الآيبان'],['en','الاسم بالإنجليزية (للبنك)']];
+function impFields(sc){
+  var seen={}, out=[];
+  ['مقيم','سعودي'].forEach(function(g){ (sc[g]||[]).forEach(function(f){ if (seen[f.k]) { if (seen[f.k].only && seen[f.k].only!==g) seen[f.k].only=''; return; } var o={k:f.k,label:f.label,h:f.h||[],req:f.req,only:f.only||'',type:f.type,list:f.list,options:f.options}; seen[f.k]=o; out.push(o); }); });
+  return out;
+}
+function impHead(f){ return f.label+(f.req?' *':'')+(f.only?' — '+(f.only==='مقيم'?'للمقيم فقط':'للسعودي فقط'):''); }
+function impTemplate(sc){
+  var F=impFields(sc);
+  var head=['النوع (مقيم / سعودي) *'].concat(F.map(impHead), IMP_PAY.map(function(x){ return x[1]; }));
+  var tips=[['قالب استيراد الموظفين — طاقم'],[''],['طريقة التعبئة:'],['1) املأ ورقة «الموظفين»: كل موظف في سطر، ولا تغيّر عناوين الأعمدة ولا ترتيبها.'],['2) الأعمدة التي عليها * مطلوبة.'],['3) النوع: اكتب «مقيم» أو «سعودي». لو تُرك فارغاً يُحدَّد من رقم الهوية (1 = سعودي، 2 = مقيم).'],['4) رقم الإقامة / الهوية: 10 أرقام.'],['5) التواريخ بصيغة تاريخ حقيقية، مثال: 2025-01-31.'],['6) الرواتب أرقام فقط بدون فواصل أو كلمة ريال، مثال: 5000.'],['7) الآيبان يبدأ بـ SA متبوعاً بـ 22 رقماً (اختياري).'],['8) الأعمدة المكتوب عليها «للمقيم فقط» تُترك فارغة للسعوديين.'],[''],['بعد التعبئة: الموظفين ← استيراد من Excel ← اختر الملف. سيعرض النظام فحصاً لكل سطر قبل الحفظ.'],[''],['قيم مقترحة من بياناتك الحالية:']];
+  F.forEach(function(f){ var L=f.options||f.list; if (L&&L.length) tips.push([f.label+': '+L.slice(0,25).join('، ')]); });
+  return loadXlsx().then(function(X){
+    var ws=X.utils.aoa_to_sheet([head]); ws['!cols']=head.map(function(h){ return {wch:Math.max(14,Math.min(34,h.length+4))}; });
+    var wi=X.utils.aoa_to_sheet(tips); wi['!cols']=[{wch:110}];
+    var wb=X.utils.book_new(); wb.Workbook={Views:[{RTL:true}]}; X.utils.book_append_sheet(wb, ws, 'الموظفين'); X.utils.book_append_sheet(wb, wi, 'تعليمات');
+    X.writeFile(wb, 'قالب-استيراد-الموظفين.xlsx');
+  });
+}
+function impNorm(h){ return norm(String(h||'').replace(/\*/g,'').replace(/\s—\s.*$/,'').replace(/[()]/g,' ')); }
+function impParse(file, sc){
+  var F=impFields(sc);
+  return loadXlsx().then(function(X){ return new Promise(function(res,rej){
+    var rd=new FileReader(); rd.onerror=function(){ rej(new Error('تعذّر قراءة الملف.')); };
+    rd.onload=function(){
+      try {
+        var wb=X.read(new Uint8Array(rd.result),{type:'array',cellDates:true});
+        var name=wb.SheetNames.indexOf('الموظفين')>=0?'الموظفين':wb.SheetNames[0];
+        var aoa=X.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:''});
+        var hr=-1; for (var i=0;i<Math.min(aoa.length,10);i++){ var nn=aoa[i].map(impNorm); if (nn.some(function(x){ return /الاسم/.test(x); }) && nn.some(function(x){ return /الهوي|الاقام/.test(x); })) { hr=i; break; } }
+        if (hr<0) return rej(new Error('لم أجد صف العناوين (الاسم ورقم الهوية). استخدم القالب.'));
+        var H=aoa[hr].map(impNorm), map={}, miss=[];
+        H.forEach(function(h,c){ if (!h) return;
+          if (/^النوع/.test(h)) { map[c]={g:1}; return; }
+          var pf=IMP_PAY.filter(function(x){ return impNorm(x[1])===h; })[0]; if (pf) { map[c]={p:pf[0]}; return; }
+          var f=F.filter(function(f){ return impNorm(f.label)===h || (f.h||[]).some(function(a){ return impNorm(a)===h; }); })[0]; if (f) map[c]={f:f};
+        });
+        F.forEach(function(f){ if (f.req && !Object.keys(map).some(function(c){ return map[c].f===f; })) miss.push(f.label); });
+        function val(v, f){
+          if (v instanceof Date && !isNaN(v)) return v.getFullYear()+'-'+('0'+(v.getMonth()+1)).slice(-2)+'-'+('0'+v.getDate()).slice(-2);
+          var t=String(v===null||v===undefined?'':v).trim();
+          if (f && f.type==='id') t=digits(t).replace(/\D/g,'');
+          return t;
+        }
+        var rows=[];
+        for (var r=hr+1;r<aoa.length;r++){
+          var row=aoa[r]; if (!row.some(function(x){ return String(x).trim()!==''; })) continue;
+          var o={line:r+1,group:'',values:{},pay:{}};
+          Object.keys(map).forEach(function(c){ var m=map[c], v=row[c];
+            if (m.g) o.group=val(v); else if (m.p) { var t=val(v); if (t!=='') o.pay[m.p]=m.p==='iban'||m.p==='en'?t:digits(t).replace(/[,،\s]|ريال/g,''); }
+            else { var t2=val(v,m.f); if (t2!=='') o.values[m.f.k]=t2; } });
+          if (!Object.keys(o.pay).length) o.pay=null;
+          rows.push(o);
+        }
+        res({rows:rows, miss:miss, cols:Object.keys(map).length});
+      } catch(e){ rej(new Error('الملف غير مقروء: '+e.message)); }
+    };
+    rd.readAsArrayBuffer(file);
+  }); });
+}
+function importModal(){
+  var m=modal('استيراد الموظفين من Excel', spin(), ' ', 'lg');
+  call('newEmpSchema').then(function(sc){
+    var parsed=null, check=null;
+    function step1(){
+      m.q('.md-b').innerHTML='<div class="grid g-2"><div class="card"><h3>1) نزّل القالب</h3><p class="note">ملف Excel بالأعمدة الصحيحة وورقة تعليمات. ابعته للعميل يملاه، أو املاه انت.</p><button class="btn" id="im-tpl">⬇️ تنزيل القالب</button></div><div class="card"><h3>2) ارفع الملف بعد التعبئة</h3><p class="note">سيُفحص كل سطر قبل الحفظ، ولن يُسجَّل شيء قبل موافقتك.</p><label class="btn primary" style="cursor:pointer">📤 اختيار ملف Excel<input type="file" id="im-f" accept=".xlsx,.xls,.csv" hidden></label></div></div><div id="im-out" class="mt"></div>';
+      m.q('.md-f').innerHTML='<button class="btn" id="im-x">إغلاق</button>'; m.q('#im-x').onclick=m.close;
+      m.q('#im-tpl').onclick=function(){ var b=this; busy(b,true); impTemplate(sc).then(function(){ busy(b,false); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
+      m.q('#im-f').onchange=function(){ var f=this.files[0]; if (!f) return; var o=m.q('#im-out'); o.innerHTML=spin();
+        impParse(f, sc).then(function(p){ parsed=p;
+          if (p.miss.length) { o.innerHTML='<div class="err">أعمدة مطلوبة غير موجودة في الملف: '+esc(p.miss.join('، '))+'. استخدم القالب.</div>'; return; }
+          if (!p.rows.length) { o.innerHTML='<div class="err">الملف لا يحتوي على موظفين.</div>'; return; }
+          return call('importEmps',{rows:p.rows,dry:true}).then(function(c){ check=c; preview(); });
+        }).catch(function(e){ o.innerHTML='<div class="err">'+esc(e.message)+'</div>'; }); };
+    }
+    function preview(){
+      var c=check, err=c.list.filter(function(x){ return x.st==='err'; }).length, skip=c.list.filter(function(x){ return x.st==='skip'; }).length;
+      var over=c.room!==null && c.ok>c.room;
+      var ST={ok:'<span class="b b-green">✓ جاهز</span>',err:'<span class="b b-red">خطأ</span>',skip:'<span class="b b-gray">موجود</span>'};
+      m.q('#im-out').innerHTML='<div class="grid g-kpi">'+kpi('في الملف',c.list.length,'سطر',null)+kpi('جاهز للتسجيل',c.ok,'موظف',null,'var(--green)')+kpi('فيها أخطاء',err,err?'صحّحها في الملف وارفعه تاني':'لا يوجد',null,err?'var(--red)':null)+kpi('مسجلون من قبل',skip,'سيتم تخطيهم',null)+'</div>'+
+        (over?'<div class="banner mt">باقتك ('+esc(c.plan)+') تسمح بإضافة '+c.room+' موظف فقط. سيُسجَّل أول '+c.room+' والباقي يُرفض.</div>':'')+
+        '<div class="tbl-wrap mt" style="max-height:380px"><table><thead><tr><th>السطر</th><th>الاسم</th><th>رقم الهوية</th><th>النوع</th><th>الحالة</th><th>الملاحظة</th></tr></thead><tbody>'+
+        c.list.map(function(x){ return '<tr><td class="num">'+x.line+'</td><td>'+esc(x.name||'—')+'</td><td class="num">'+esc(x.id||'—')+'</td><td>'+esc(x.group)+'</td><td>'+ST[x.st]+'</td><td class="note" style="white-space:normal">'+esc(x.msg||'')+'</td></tr>'; }).join('')+'</tbody></table></div>';
+      m.q('.md-f').innerHTML=(c.ok?'<button class="btn primary" id="im-go">تسجيل '+c.ok+' موظف</button>':'')+'<button class="btn" id="im-back">رفع ملف آخر</button>';
+      m.q('#im-back').onclick=step1;
+      var go1=m.q('#im-go'); if (go1) go1.onclick=function(){ apply(); };
+    }
+    function apply(){
+      var okLines={}; check.list.forEach(function(x){ if (x.st==='ok') okLines[x.line]=1; });
+      var todo=parsed.rows.filter(function(r){ return okLines[r.line]; }), done=[], i=0, B=15;
+      m.q('.md-f').innerHTML='';
+      function next(){
+        m.q('#im-out').innerHTML='<div class="card"><h3>جارٍ التسجيل... '+Math.min(i,todo.length)+' من '+todo.length+'</h3><div class="bar" style="height:10px;background:var(--hover);border-radius:6px;overflow:hidden"><div style="height:100%;width:'+Math.round(i/todo.length*100)+'%;background:var(--brand)"></div></div><p class="note">لا تغلق النافذة.</p></div>';
+        if (i>=todo.length) return finish();
+        var part=todo.slice(i,i+B);
+        call('importEmps',{rows:part}).then(function(r){ done=done.concat(r.list); i+=B; next(); })
+          .catch(function(e){ part.forEach(function(x){ done.push({line:x.line,name:x.values.name,id:x.values.id,st:'err',msg:e.message}); }); i+=B; next(); });
+      }
+      function finish(){
+        var ok=done.filter(function(x){ return x.st==='ok'; }), bad=done.filter(function(x){ return x.st==='err'; });
+        m.q('#im-out').innerHTML='<div class="result"><b class="big">✅ سُجّل '+ok.length+' موظف</b>'+(bad.length?'<div class="err mt-s">لم يُسجَّل '+bad.length+': '+esc(bad.slice(0,5).map(function(x){ return 'السطر '+x.line+' ('+x.msg+')'; }).join('، '))+'</div>':'')+'<p class="note">تم إنشاء رقم وظيفي ورمز دخول لكل موظف. أرسل بيانات الدخول من شاشة الموظفين ← «إرسال بيانات الدخول للكل».</p></div>';
+        m.q('.md-f').innerHTML='<button class="btn primary" id="im-done">تم</button>';
+        m.q('#im-done').onclick=function(){ m.close(); S.cache.emps=null; go('emps'); };
+      }
+      next();
+    }
+    step1();
+  }).catch(function(e){ m.q('.md-b').innerHTML='<div class="err">'+esc(e.message)+'</div>'; });
+}
+
+/* ============ المساعد (أسئلة وأجوبة — مجاني بدون ذكاء اصطناعي) ============ */
+// r: من يرى السؤال (emp موظف، mgr مدير، hr موارد بشرية، all الكل) · v: الشاشات التي يُقترح فيها · go: زر فتح الشاشة
+var HELP=[
+ {r:'emp',v:'leave,me',q:'كيف أطلب إجازة؟',k:'طلب اجازه اجازة سنويه اخذ اجازه عايز اجازه',go:'leave',a:'من القائمة اختر <b>طلب إجازة</b> ← اختر النوع ← أول يوم إجازة ← أول يوم عودة للعمل ← <b>إرسال الطلب</b>.<br>يُرسل الطلب لمديرك المباشر ثم للموارد البشرية، ويصلك إشعار بالقرار.'},
+ {r:'emp',v:'leave,me',q:'كم رصيد إجازتي؟ وكيف يُحسب؟',k:'رصيد رصيدي كم باقي اجازه سنويه حساب الرصيد 21 30',go:'leave',a:'رصيدك يظهر في <b>طلب إجازة</b> وفي <b>ملفي</b>.<br>حسب المادة 109: <b>21 يوماً</b> سنوياً، و<b>30 يوماً</b> بعد 5 سنوات خدمة، ويُستحق بالتدريج يومياً. الإجازات المعتمدة تُخصم منه، والإجازات الرسمية لا تُخصم.'},
+ {r:'emp',v:'leave',q:'ما حدود الإجازات الخاصة (زواج، وفاة، مولود، حج)؟',k:'زواج وفاه وفاة مولود حج عده عدة وضع ولاده اختبارات حدود',go:'leave',a:'حسب نظام العمل:<br>• الزواج 5 أيام (مرة واحدة) · الوفاة 5 أيام · المولود 3 أيام (المادة 113)<br>• الحج حتى 15 يوماً مرة واحدة بعد سنتين خدمة (المادة 114)<br>• الوضع 84 يوماً (المادة 151) · العدة 130 يوماً (المادة 160)<br>النظام يرفض الطلب لو تجاوز الحد.'},
+ {r:'emp',v:'leave',q:'كيف تُحسب الإجازة المرضية؟',k:'اجازه مرضيه مرضية تقرير طبي مريض اجر المرضيه',go:'leave',a:'حسب المادة 117 خلال السنة: أول <b>30 يوماً بأجر كامل</b>، ثم <b>60 يوماً بثلاثة أرباع الأجر</b>، ثم <b>30 يوماً بدون أجر</b>. يظهر لك تقسيم أيامك في «رصيدي حسب نظام العمل».'},
+ {r:'emp',v:'myreq,leave',q:'أين أتابع طلباتي؟ وكيف ألغي طلباً؟',k:'متابعه طلباتي حاله الطلب الغاء الغي طلب',go:'myreq',a:'من <b>طلباتي</b> تجد كل طلباتك وحالتها (بانتظار المدير / قيد المراجعة / معتمدة / مرفوضة). يمكنك إلغاء الطلب طالما لم يصدر فيه قرار نهائي.'},
+ {r:'emp',v:'myatt,me',q:'كيف أسجّل الحضور والانصراف؟',k:'حضور انصراف بصمه بصمة ابصم ابصمه تبصيم تسجيل دخول خروج الدوام الموقع',go:'myatt',a:'من <b>حضوري</b> ← اسمح للتطبيق بالوصول للموقع ← <b>تسجيل دخول</b>، وفي آخر اليوم <b>تسجيل انصراف</b>.<br>لو ظهر «خارج النطاق» فأنت بعيد عن موقع العمل المسجل. تواصل مع الموارد البشرية لو كان الموقع غير صحيح.'},
+ {r:'emp',v:'mytr',q:'كيف أطلب استئذاناً أو مأمورية أو عملاً إضافياً؟',k:'استئذان استاذان خروج مبكر مأموريه مامورية عمل اضافي اوفر تايم',go:'mytr',a:'من <b>استئذان وإضافي</b> ← اختر النوع ← التاريخ والوقت والسبب ← إرسال. الاستئذان له رصيد شهري بالساعات يظهر لك قبل الإرسال.'},
+ {r:'emp',v:'mysr',q:'كيف أطلب خطاب تعريف أو أي خدمة من الموارد البشرية؟',k:'خطاب تعريف راتب شهاده خبره خدمه طلب خدمة زياره عائليه مصادقه استقدام مرفق',go:'mysr',a:'من <b>طلبات الخدمة</b> ← <b>طلب جديد</b> ← اكتب اسم الخدمة (مثل: تعريف بالراتب) ← التفاصيل ← أرفق ملفاً إن وجد ← إرسال.<br>عند الإنجاز يصلك إشعار، وتجد الملف المختوم في نفس الشاشة.'},
+ {r:'emp',v:'me',q:'كيف أطلب سلفة؟',k:'سلفه سلفة قرض اقساط',go:'me',a:'من <b>ملفي</b> ← بطاقة «سلفي» ← <b>طلب سلفة</b> ← المبلغ وعدد الأقساط. بعد الاعتماد يُخصم القسط من راتبك تلقائياً.'},
+ {r:'emp',v:'me',q:'أين أجد مهامي الوظيفية؟',k:'مهامي مهام وظيفيه الوصف الوظيفي شغلي',go:'me',a:'في <b>ملفي</b> ← «مهامي الوظيفية». يحددها مديرك المباشر وتعتمدها الموارد البشرية.'},
+ {r:'all',v:'me',q:'كيف أغيّر كلمة المرور؟ وماذا أفعل إن نسيتها؟',k:'تغيير كلمه المرور الرمز الكود نسيت الرمز باسورد',go:'me',a:'من <b>ملفي</b> ← بطاقة «كلمة المرور» ← <b>تغيير كلمة المرور</b> (أو «أنشئ كلمة مرور خاصة بك»). لو نسيتها: في شاشة الدخول اختر «أرسل لي رمزاً على البريد»، أو اطلب من الموارد البشرية إعادة إرساله.'},
+ {r:'all',v:'org',q:'كيف أعرف مديري والهيكل التنظيمي؟',k:'مديري المدير المباشر الهيكل التنظيمي الاقسام القسم مين مديري',go:'org',a:'من <b>الهيكل التنظيمي</b> تظهر سلسلة مديريك حتى المدير العام، ومن يتبعك إن كنت مديراً.'},
+ {r:'all',v:'',q:'كيف أثبّت التطبيق على الجوال؟',k:'تثبيت تطبيق الجوال الموبايل ايفون اندرويد الشاشه الرئيسيه',a:'<b>آيفون:</b> افتح الرابط في Safari ← زر المشاركة ⬆️ ← «إضافة إلى الشاشة الرئيسية».<br><b>أندرويد:</b> افتح الرابط في Chrome ← القائمة ⋮ ← «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».'},
+ {r:'mgr',v:'team',q:'كيف أوافق على طلبات فريقي؟',k:'موافقه موافقة رفض طلبات الفريق فريقي اعتماد المدير',go:'team',a:'من <b>فريقي</b> تظهر الطلبات بانتظارك (إجازات، استئذان، خدمات) ← <b>موافقة</b> أو <b>رفض</b> مع السبب. بعد موافقتك يذهب الطلب للموارد البشرية للاعتماد النهائي.'},
+ {r:'mgr',v:'team',q:'كيف أكتب المهام الوظيفية لموظف في فريقي؟',k:'مهام وظيفيه كتابه مهام موظف الوصف الوظيفي',go:'team',a:'من <b>فريقي</b> ← جدول «الفريق» ← <b>📋 المهام</b> بجانب الموظف ← اكتب كل مهمة في سطر ← <b>إرسال للاعتماد</b>. تعتمدها الموارد البشرية ثم تظهر للموظف.'},
+ {r:'mgr',v:'evals,team',q:'كيف أقيّم أداء موظف؟',k:'تقييم الاداء الأداء فتره التجربه تقييم سنوي',go:'evals',a:'التقييمات تُنشأ تلقائياً قبل انتهاء فترة التجربة وقبل نهاية العقد، وتظهر لك في <b>تقييم الأداء</b> و<b>فريقي</b> ← <b>ابدأ التقييم</b> ← أجب الأسئلة ← إرسال.'},
+ {r:'hr',v:'emps',q:'كيف أضيف موظفاً جديداً؟',k:'اضافه موظف جديد تسجيل موظف',go:'emps',a:'<b>الموظفين</b> ← <b>+ إضافة موظف</b> ← اختر مقيم/سعودي ← املأ البيانات والراتب ← حفظ. يُنشأ له رقم وظيفي ورمز دخول تلقائياً ويُكتب في كل الأوراق.'},
+ {r:'hr',v:'emps',q:'كيف أستورد الموظفين من Excel؟',k:'استيراد اكسل excel رفع ملف موظفين كثير قالب',go:'emps',a:'<b>الموظفين</b> ← <b>📥 استيراد من Excel</b> ← <b>تنزيل القالب</b> ← املأه (كل موظف في سطر) ← ارفعه. يفحص النظام كل سطر ويوضح الأخطاء قبل الحفظ، ثم <b>تسجيل</b>.'},
+ {r:'hr',v:'emps',q:'كيف أرسل بيانات الدخول للموظفين؟',k:'ارسال بيانات الدخول رموز اكواد الموظفين رابط الدخول',go:'emps',a:'<b>الموظفين</b> ← <b>إرسال بيانات الدخول للكل</b> (يصل لكل موظف رقمه ورمزه على بريده). ولموظف واحد: افتح ملفه ← إرسال الرمز.<br>ورابط البوابة ورمز QR في <b>الإعدادات ← رابط الموظفين</b>.<br>⚠️ طالما «وضع التجربة» مفعّل تصل الرسائل لبريد مدير النظام فقط.'},
+ {r:'hr',v:'emps,team',q:'كيف أحدد المدير المباشر لموظف؟',k:'تحديد المدير المباشر تعيين مدير ربط مدير',go:'emps',a:'افتح ملف الموظف من <b>الموظفين</b> ← قسم «المدير المباشر» ← اختر المدير ← حفظ. أو <b>مطابقة المديرين من الجدول</b> لربطهم تلقائياً من عمود «المدير المباشر».'},
+ {r:'hr',v:'org',q:'كيف أنشئ الأقسام وأوزّع الموظفين عليها؟',k:'اقسام قسم انشاء قسم مدير القسم توزيع الموظفين',go:'org',a:'<b>الهيكل التنظيمي</b> ← تبويب <b>الأقسام</b> ← <b>+ قسم جديد</b> (الاسم، مدير القسم، القسم الأعلى). ثم في «توزيع الموظفين» حدّد الموظفين ← اختر القسم ← <b>نقل المحدد</b>.'},
+ {r:'hr',v:'reqs',q:'كيف أعتمد طلبات الإجازة؟',k:'اعتماد طلبات الاجازه الموافقه على الاجازة',go:'reqs',a:'<b>الطلبات</b> ← الطلبات «قيد المراجعة» ← <b>اعتماد</b> أو <b>رفض</b>. بعد الاعتماد تُسجَّل الإجازة في «سجل الإجازات» وتُخصم من الرصيد ويصل إشعار للموظف.'},
+ {r:'hr',v:'lt,set',q:'كيف أغيّر طريقة احتساب رصيد الإجازة؟',k:'طريقه احتساب الرصيد ايام عمل تقويميه العطله الاسبوعيه جمعه سبت',go:'set',a:'<b>الإعدادات ← الإجازات حسب نظام العمل</b>: اختر «أيام عمل» أو «أيام تقويمية»، والعطلة الأسبوعية (الجمعة والسبت / الجمعة فقط...)، وهل يُسمح بتجاوز الرصيد. ولعرض أرصدة الجدول القديم اختر «من جدول الأرصدة».'},
+ {r:'hr',v:'pay',q:'كيف أُخرج مسير الرواتب الشهري؟',k:'مسير الرواتب راتب الشهر حساب الرواتب كشف الرواتب',go:'pay',a:'<b>الرواتب</b> ← <b>المسير الشهري</b> ← اختر الشهر ← عدّل الغياب والتأخير والإضافات إن وجدت ← <b>حفظ المسير</b> ← ثم <b>اعتماد وقفل الشهر</b>. يمكنك تنزيله Excel.'},
+ {r:'hr',v:'pay',q:'كيف أنزّل ملف البنك؟',k:'ملف البنك تحويل الرواتب ايبان آيبان الراجحي',go:'pay',a:'من <b>المسير الشهري</b> ← <b>⬇️ ملف البنك</b>. الموظفون الذين ليس لديهم آيبان صحيح يُستبعدون ويظهر تنبيه بأسمائهم. أدخل الآيبان من <b>بيانات الرواتب</b>.'},
+ {r:'hr',v:'pay,emps',q:'كيف أُدخل راتب موظف أو أعدّله؟',k:'راتب تعديل الراتب الاساسي السكن النقل بدلات',go:'pay',a:'<b>الرواتب</b> ← <b>بيانات الرواتب</b> ← تعديل بجانب الموظف ← الأساسي والسكن والنقل والآيبان ← حفظ.'},
+ {r:'hr',v:'eos',q:'كيف أحسب مخالصة نهاية الخدمة؟',k:'نهايه الخدمه مكافأه مخالصه استقاله انهاء عقد فصل',go:'eos',a:'<b>نهاية الخدمة</b> ← اختر الموظف وسبب الانتهاء (استقالة / إنهاء) وآخر يوم عمل ← يحسب النظام المكافأة ورصيد الإجازات حسب نظام العمل ← <b>حفظ</b> ثم <b>طباعة</b>.'},
+ {r:'hr',v:'pens',q:'كيف أسجّل مخالفة وجزاء؟',k:'مخالفه جزاء انذار خصم لائحه تاخير غياب',go:'pens',a:'<b>المخالفات والجزاءات</b> ← <b>+ تسجيل مخالفة</b> ← الموظف والمخالفة وتاريخها ← يقترح النظام الجزاء حسب التكرار في اللائحة ← أرسل للموظف للإفادة أو وقّع الجزاء. يمكن طباعة الإشعار والقرار.'},
+ {r:'hr',v:'docs,dash',q:'كيف أجدد إقامة أو مستنداً؟',k:'تجديد اقامه إقامة جواز تأمين طبي مستند منتهي',go:'docs',a:'<b>المستندات والتجديدات</b> (أو من الرئيسية) ← <b>تجديد</b> بجانب المستند ← التاريخ الجديد والتكلفة إن وجدت ← حفظ. تُسجَّل التكلفة في تكاليف الموظفين تلقائياً.'},
+ {r:'hr',v:'shifts',q:'كيف أضيف وردية أو دوام رمضان؟',k:'ورديه وردية دوام رمضان مواعيد العمل شفت',go:'shifts',a:'<b>الورديات</b> ← <b>+ وردية</b> (الاسم والمواعيد) ← <b>تعيين</b> لموظفين من تاريخ إلى تاريخ. لدوام رمضان: أنشئ وردية وعيّنها لكل الموظفين خلال الشهر، وتتقدم على الوردية العادية.'},
+ {r:'hr',v:'att',q:'موظف نسي يبصم، كيف أضيف حضوره؟',k:'نسي البصمه حضور يدوي تعديل الحضور',go:'att',a:'<b>الحضور والانصراف</b> ← اختر اليوم ← <b>+ حضور يدوي</b> ← الموظف ووقت الدخول والخروج والسبب. يظهر في السجل أنه يدوي.'},
+ {r:'hr',v:'sr',q:'كيف أنجز طلب خدمة وأرفق الخطاب المختوم؟',k:'انجاز طلب خدمه ارفاق خطاب مختوم رد',go:'sr',a:'<b>طلبات الخدمة</b> ← <b>إنجاز</b> بجانب الطلب ← أرفق الملف المختوم (PDF أو صورة) ← ملاحظة ← حفظ. يُحفظ في أرشيف الموظف على Drive ويصل للموظف.'},
+ {r:'hr',v:'jt',q:'كيف أعتمد المهام الوظيفية؟',k:'اعتماد المهام الوظيفيه رفض مهام',go:'jt',a:'<b>المهام الوظيفية</b> ← فلتر «بانتظار الاعتماد» ← <b>مراجعة</b> ← <b>اعتماد المقترح</b> أو <b>رفض</b> مع ملاحظة تعود للمدير.'},
+ {r:'hr',v:'set',q:'كيف أفعّل التقارير المجدولة بالبريد؟',k:'تقارير مجدوله بريد ايميل شهري اسبوعي مدير القسم تقرير',go:'set',a:'<b>الإعدادات ← 📅 التقارير المجدولة</b> ← <b>+ إضافة</b>: نوع التقرير، التكرار (شهري/أسبوعي/يومي)، والمستلمون (مديرو الأقسام / المديرون المباشرون / HR / بريد محدد). استخدم <b>معاينة</b> قبل التفعيل.'},
+ {r:'hr',v:'set',q:'كيف أضيف شعار الشركة؟',k:'شعار لوجو logo صوره الشركة',go:'set',a:'<b>الإعدادات ← 🖼️ شعار الشركة ← رفع شعار</b>. يُفضَّل PNG بخلفية شفافة. يظهر في التطبيق وشاشة الدخول والمستندات المطبوعة.'},
+ {r:'hr',v:'set',q:'كيف أضيف مستخدم HR أو مطّلع (مثل المدير العام)؟',k:'صلاحيات اضافه مستخدم hr مطلع المدير العام حساب',go:'set',a:'<b>الإعدادات ← 🔐 الصلاحيات ← + إضافة</b>: رقم الهوية (لو موظف) أو اسم مستخدم بالإنجليزية، والبريد، والدور: <b>HR</b> كل الصلاحيات، أو <b>مطّلع</b> عرض فقط.'},
+ {r:'hr',v:'set',q:'ما هو «وضع التجربة»؟ ومتى أوقفه؟',k:'وضع التجربه الرسائل لا تصل الموظفين ايقاف التجربة',go:'set',a:'في وضع التجربة كل الرسائل (رموز الدخول والإشعارات) تذهب لبريد مدير النظام فقط. أوقفه من <b>الإعدادات ← الرسائل والتجربة ← وضع التجربة: لا</b> بعد ما تتأكد من البيانات، وقبل إرسال بيانات الدخول للموظفين.'},
+ {r:'hr',v:'nq',q:'كيف أعرف نطاق الشركة في نطاقات؟',k:'نطاقات سعوده توطين نطاق اخضر احمر بلاتيني',go:'nq',a:'<b>التوطين ونطاقات</b>: نسبة السعودة والنطاق الحالي وكم سعودياً تحتاج للنطاق التالي، وحاسبة «ماذا لو» لتجربة التوظيف قبل تنفيذه.'},
+ {r:'hr',v:'costs',q:'كيف أعرف التكلفة الفعلية لكل موظف؟',k:'تكاليف تكلفة الموظف السكن التأمينات رسوم',go:'costs',a:'<b>تكاليف الموظفين</b>: الراتب + حصة الشركة في التأمينات + السكن + نهاية الخدمة + الرسوم والتأمين الطبي، شهرياً وسنوياً، وحسب مكان العمل، مع تنزيل Excel.'}
+];
+function helpRole(){ if (!S.user) return {}; return { hr:isStaff(), emp:!!S.user.empId, mgr:!!S.user.isMgr, all:true }; }
+function helpList(){ var R=helpRole(); return HELP.filter(function(h){ return R[h.r]; }); }
+function hNorm(s){ return String(s||'').replace(/[ً-ٟـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase().replace(/\s+/g,' '); }
+function helpSearch(q){
+  var stop={'كيف':1,'ازاي':1,'إزاي':1,'اعمل':1,'عايز':1,'عاوز':1,'ممكن':1,'في':1,'من':1,'على':1,'او':1,'أو':1,'ما':1,'هل':1,'انا':1,'أنا':1,'لو':1,'الى':1,'إلى':1,'عن':1};
+  var T=hNorm(q).split(/[\s،,؟?.!]+/).filter(function(w){ return w.length>1 && !stop[w]; });
+  if (!T.length) return [];
+  return helpList().map(function(h){
+    var hay=' '+hNorm(h.q+' '+h.k)+' ', sc=0;
+    T.forEach(function(w){ var w2=w.replace(/^(ال|وال|بال|لل)/,''); if (hay.indexOf(' '+w+' ')>=0) sc+=3; else if (w2.length>2 && hay.indexOf(w2)>=0) sc+=2; else if (w.length>3 && hay.indexOf(w.slice(0,4))>=0) sc+=1; });
+    return {h:h, sc:sc};
+  }).filter(function(x){ return x.sc>=2; }).sort(function(a,b){ return b.sc-a.sc; }).slice(0,3).map(function(x){ return x.h; });
+}
+function helpOpen(){
+  var p=$('help-p'); if (p) { p.classList.toggle('open'); if (p.classList.contains('open')) helpReset(); return; }
+  p=document.createElement('div'); p.id='help-p'; p.className='help-p open';
+  p.innerHTML='<div class="help-h"><b>💬 المساعد</b><span class="note">اسأل عن أي شيء في النظام</span><button class="md-x" id="help-x" aria-label="إغلاق">×</button></div><div class="help-b" id="help-b"></div><form class="help-f" id="help-f"><input class="inp" id="help-q" placeholder="اكتب سؤالك... مثلاً: كيف أطلب إجازة؟" autocomplete="off"><button class="btn primary" type="submit">إرسال</button></form>';
+  document.body.appendChild(p);
+  $('help-x').onclick=function(){ p.classList.remove('open'); };
+  $('help-f').onsubmit=function(e){ e.preventDefault(); var q=$('help-q').value.trim(); if (!q) return; $('help-q').value=''; helpAsk(q); };
+  helpReset();
+}
+function helpMsg(html, me){ var b=$('help-b'), d=document.createElement('div'); d.className='help-m'+(me?' me':''); d.innerHTML=html; b.appendChild(d); b.scrollTop=b.scrollHeight; return d; }
+function helpChips(list){ return '<div class="help-chips">'+list.map(function(h){ return '<button type="button" class="help-chip" data-hq="'+HELP.indexOf(h)+'">'+esc(h.q)+'</button>'; }).join('')+'</div>'; }
+function helpBind(el){ el.querySelectorAll('[data-hq]').forEach(function(b){ b.onclick=function(){ var h=HELP[+b.dataset.hq]; helpMsg(esc(h.q),true); helpAnswer(h); }; }); el.querySelectorAll('[data-hgo]').forEach(function(b){ b.onclick=function(){ $('help-p').classList.remove('open'); go(b.dataset.hgo); }; }); }
+function helpAnswer(h){ var d=helpMsg('<b>'+esc(h.q)+'</b><div class="mt-s">'+h.a+'</div>'+(h.go&&VIEWS[h.go]&&allowedViews().indexOf(h.go)>=0?'<button type="button" class="btn sm primary mt-s" data-hgo="'+h.go+'">افتح «'+esc(VIEWS[h.go].t)+'»</button>':'')); helpBind(d); }
+function helpAsk(q){
+  helpMsg(esc(q),true);
+  var r=helpSearch(q);
+  if (r.length){ helpAnswer(r[0]); if (r.length>1){ var d=helpMsg('أسئلة قريبة:'+helpChips(r.slice(1))); helpBind(d); } return; }
+  var d=helpMsg('لم أجد إجابة مباشرة. جرّب كلمات أخرى، أو اختر من الأسئلة الشائعة:'+helpChips(helpList().slice(0,5))+(isHR()?'<p class="note mt-s">للدعم الفني لنظام طاقم: واتساب <a href="https://wa.me/966542159166" target="_blank" rel="noopener" dir="ltr">0542159166</a></p>':'<p class="note mt-s">ولأي استفسار آخر تواصل مع الموارد البشرية.</p>'));
+  helpBind(d);
+}
+function helpReset(){
+  var b=$('help-b'); if (!b) return; b.innerHTML='';
+  var L=helpList(), here=L.filter(function(h){ return h.v && h.v.split(',').indexOf(S.view)>=0; }), rest=L.filter(function(h){ return here.indexOf(h)<0; });
+  var d=helpMsg('أهلاً 👋 أنا مساعد '+esc((S.cfg&&S.cfg.app)||'البوابة')+'. اكتب سؤالك بأسلوبك، أو اختر:'+helpChips(here.concat(rest).slice(0,6)));
+  helpBind(d);
+  setTimeout(function(){ var q=$('help-q'); if (q && innerWidth>700) q.focus(); },50);
 }
 
 /* ============ البداية ============ */
