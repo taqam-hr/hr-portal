@@ -210,6 +210,7 @@ tr.clk{cursor:pointer}
 .warn{color:var(--orange)}
 .eos-doc{background:#fff;color:#111;border:1px solid var(--line);border-radius:12px;padding:22px}
 .eos-doc h2{margin:0 0 4px;font-size:19px}.eos-doc table{font-size:14px}.eos-doc th,.eos-doc td{white-space:normal;color:#111;border-color:#ddd}.eos-doc th{background:#f3f4f6;color:#333}
+.eos-doc tr:nth-child(even),.eos-doc tr:hover{background:#f7f8fa}
 .eos-doc .grand td{font-weight:700;font-size:16px;background:#ecfdf5}
 .sig{display:flex;justify-content:space-between;margin-top:40px;font-size:14px}.sig div{border-top:1px solid #999;padding-top:6px;width:40%;text-align:center}
 @media print{ body *{visibility:hidden} #print-area,#print-area *{visibility:visible} #print-area{position:absolute;inset:0;padding:16px} .no-print{display:none!important} }
@@ -1594,11 +1595,12 @@ function slipModal(month, id){
       var earn=row('الراتب الأساسي','Basic salary',x.basic)+row('بدل السكن','Housing allowance',x.housing)+row('بدل النقل','Transport allowance',x.transport)+row('بدلات أخرى','Other allowances',x.other);
       var adds=row('عمل إضافي','Overtime',x.overtime)+row('بدل تذاكر','Ticket allowance',x.ticket)+row('إجازة / نهاية خدمة','Leave / end of service',x.eosPay);
       var ded=row('غياب ('+x.absent+' يوم)','Absence ('+x.absent+' days)',x.absentVal,1)+row('تأخير ('+x.late+' دقيقة)','Late ('+x.late+' min)',x.lateVal,1)+row('التأمينات الاجتماعية','GOSI',x.gosi,1)+row('قسط سلفة','Loan installment',x.loan,1)+row('خصومات أخرى','Other deductions',x.otherDed,1);
-      var co=en?(x.companyEn||x.company):x.company, nm=en?(x.nameEn||tx(x.name)):x.name;
+      var tE=function(v){ var o=LANG; LANG='en'; try { return tx(v); } finally { LANG=o; } };
+      var co=en?(x.companyEn||x.company):x.company, nm=en?(x.nameEn||tE(x.name)):x.name;
       m.q('.md-b').innerHTML='<div class="row between no-print" style="margin-bottom:10px"><div class="seg" id="sl-lang"><button data-l="ar" class="'+(en?'':'on')+'">عربي</button><button data-l="en" class="'+(en?'on':'')+'">English</button></div><button class="btn primary" id="sl-p">🖨️ طباعة / PDF</button></div>'+
         '<div class="eos-doc slip" id="print-area" data-noi18n dir="'+(en?'ltr':'rtl')+'"><div class="row between"><div><h2 style="margin:0">'+T('قسيمة راتب','Payslip')+'</h2><div style="color:#555">'+esc(co)+'</div></div><div style="text-align:end"><b dir="ltr">'+esc(x.month)+'</b>'+(x.approved?'':'<div style="color:#b45309">'+T('مسودة — المسير غير معتمد','Draft — payroll not approved')+'</div>')+'</div></div>'+
         '<table class="slip-info"><tr><td>'+T('الاسم','Name')+'</td><td><b>'+esc(nm)+'</b></td><td>'+T('رقم الإقامة / الهوية','ID / Iqama')+'</td><td dir="ltr">'+esc(x.id)+'</td></tr>'+
-        '<tr><td>'+T('المهنة','Job')+'</td><td>'+esc(en?tx(x.job||''):x.job||'')+'</td><td>'+T('تاريخ الانضمام','Join date')+'</td><td dir="ltr">'+esc(x.join||'—')+'</td></tr>'+
+        '<tr><td>'+T('المهنة','Job')+'</td><td>'+esc(en?tE(x.job||''):x.job||'')+'</td><td>'+T('تاريخ الانضمام','Join date')+'</td><td dir="ltr">'+esc(x.join||'—')+'</td></tr>'+
         '<tr><td>'+T('أيام العمل','Working days')+'</td><td dir="ltr">'+esc(x.days)+'</td><td>'+T('الحساب البنكي','Bank account')+'</td><td dir="ltr">'+esc(x.iban||'—')+'</td></tr></table>'+
         '<div class="slip-cols"><div><h4>'+T('المستحقات','Earnings')+'</h4><table>'+earn+'<tr class="sub"><td>'+T('إجمالي الراتب','Gross salary')+'</td><td dir="ltr" style="text-align:end">'+mo(x.total)+'</td></tr>'+(x.due!==x.total?'<tr><td>'+T('المستحق عن أيام العمل','Earned for days worked')+'</td><td dir="ltr" style="text-align:end">'+mo(x.due)+'</td></tr>':'')+adds+'</table></div>'+
         '<div><h4>'+T('الخصومات','Deductions')+'</h4><table>'+(ded||'<tr><td colspan="2">'+T('لا توجد خصومات','No deductions')+'</td></tr>')+'<tr class="sub"><td>'+T('إجمالي الخصومات','Total deductions')+'</td><td dir="ltr" style="text-align:end">'+mo(x.ded)+'</td></tr></table></div></div>'+
