@@ -609,16 +609,25 @@ function lsSet(k,v){ try { if (v===null) localStorage.removeItem(k); else localS
 
 var API_KEY='hrp_api';
 function apiUrl(){ return lsGet(API_KEY); }
-function call(action, payload){
-  var url=apiUrl();
+/* إعادة المحاولة تلقائياً لما السيرفر يكون مشغول (ضغط عالي): «busy» آمنة دايماً لأن العملية ما اتنفذتش،
+   وأخطاء الشبكة/500 بنعيدها للقراءة بس (مش لعمليات الحفظ عشان ما تتكررش). */
+var CALL_WRITE_RE=/save|submit|punch|decide|cancel|request|ack|add|del|approve|set|send|import|upload|reply|grievance|object|fix|change|create|issue|run|lock|close|reset/i;
+function callWait(n){ return new Promise(function(r){ setTimeout(r, 1200*Math.pow(2,n)+Math.random()*1500); }); }
+function call(action, payload, _n){
+  var url=apiUrl(), n=_n||0;
   if (!url) { showSetup(); return Promise.reject(new Error('لم يُحدَّد رابط الاتصال بعد')); }
+  var retry=function(e){ if (n<3) return callWait(n).then(function(){ return call(action, payload, n+1); }); throw e; };
   return fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:S.token,action:action,payload:payload||{}}),redirect:'follow'})
-    .then(function(r){ if (!r.ok) throw new Error('السيرفر رد بخطأ ('+r.status+')'); return r.text(); })
-    .then(function(t){ var res; try { res=JSON.parse(t); } catch(e){ throw new Error('هذا الرابط ليس رابط البوابة، أو أن الكود يحتاج إلى تحديث (doPost).'); }
+    .then(function(r){ if (!r.ok) { var er=new Error('السيرفر رد بخطأ ('+r.status+')'); er.http=r.status; throw er; } return r.text(); })
+    .then(function(t){ var res; try { res=JSON.parse(t); } catch(e){ var er=new Error('هذا الرابط ليس رابط البوابة، أو أن الكود يحتاج إلى تحديث (doPost).'); er.html=1; throw er; }
       if (res.auth) { logout(true); throw new Error(res.error); }
+      if (res.busy) { var eb=new Error(res.error||'النظام مشغول'); eb.busy=1; throw eb; }
       if (!res.ok) throw new Error(res.error||'خطأ');
       return res.data; })
-    .catch(function(e){ if (e instanceof TypeError) throw new Error('تعذّر الاتصال. تأكد من اتصال الإنترنت، ومن أن رابط التطبيق صحيح ومنشور لـ «أي شخص».'); throw e; });
+    .catch(function(e){
+      var readOnly=!CALL_WRITE_RE.test(action);
+      if (e.busy || ((e instanceof TypeError || e.http>=500 || (e.html && n>0)) && readOnly)) return retry(e);
+      if (e instanceof TypeError) throw new Error('تعذّر الاتصال. تأكد من اتصال الإنترنت، ومن أن رابط التطبيق صحيح ومنشور لـ «أي شخص».'); throw e; });
 }
 
 /* ============ أدوات ============ */
