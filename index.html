@@ -167,6 +167,10 @@ tr.clk{cursor:pointer}
 
 .empty{text-align:center;color:var(--muted);padding:30px 10px}
 .spin{display:flex;justify-content:center;padding:50px}
+.sk-wrap{padding:4px 0}.sk{background:linear-gradient(90deg,var(--line) 25%,rgba(127,127,127,.08) 50%,var(--line) 75%);background-size:200% 100%;animation:skm 1.2s ease-in-out infinite;border-radius:10px;opacity:.7}
+.sk-h{height:26px;width:40%;margin-bottom:10px}.sk-s{height:14px;width:28%;margin-bottom:18px}.sk-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}.sk-c{height:84px}.sk-b{height:120px;margin-bottom:14px}.sk-l{height:14px;margin-bottom:10px}
+@keyframes skm{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
 .spin i{width:30px;height:30px;border:3px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:sp 0.8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 
@@ -630,6 +634,53 @@ function call(action, payload, _n){
       if (e instanceof TypeError) throw new Error('تعذّر الاتصال. تأكد من اتصال الإنترنت، ومن أن رابط التطبيق صحيح ومنشور لـ «أي شخص».'); throw e; });
 }
 
+/* ============ طبقة السرعة ============
+   ١) دمج: لو نفس الطلب اتطلب مرتين في نفس اللحظة، بيروح للسيرفر مرة واحدة.
+   ٢) كاش قصير لبيانات الموظف الثابتة نسبياً: الرجوع لأي صفحة بيفتح فوراً. أي عملية حفظ بتمسح الكاش.
+   ٣) تجميع: فتح التطبيق بيجيب كل بيانات البداية في طلب واحد (batch).
+   ٤) الشعار بيتحمّل مرة واحدة ويتحفظ في الجهاز. */
+var callNet=call, CQ={m:{}, f:{}, ttl:60000};
+var CQ_READ=/^(getSettings|me|leaveMeta|myRequests|team|namesEn|privacy|notifs|privacyReport|backupInfo|getPerms|dashboard|employees|employee|docs|requests|leaveTables|nitaqat|newEmpSchema|activity|attStatus|attDay|attMonth|sites|payData|payroll|eosCalc|eosList|payArchive|payslips|payslip|letterData|evalMine|evalForm|evalList|evalGet|loanList|assetList|costReport|housingList|myFinance|penMeta|licInfo|penList|penPreview|myPens|shiftList|myTr|trList|otPreview|mySr|srList|empArchive|leaveBalances|org|deptList|jobTasks|jtList|schedList|myLeave|batch|empFinance)$/;
+var CQ_KEEP={me:1,privacy:1,leaveMeta:1,org:1,jobTasks:1,evalMine:1,licInfo:1,penMeta:1,getPerms:1};
+/* صفحات الحالة (بتتغير بقرار حد تاني): بتفتح فوراً من آخر نسخة، وبتتحدّث في الخلفية، ولو فيه جديد الصفحة بتتحدّث لوحدها */
+var CQ_SWR={myRequests:1,myTr:1,mySr:1,payslips:1,myFinance:1,myPens:1,myLeave:1,attStatus:1};
+function cqKey(a,p){ return a+'|'+JSON.stringify(p||{}); }
+function cqClear(){ CQ.m={}; }
+function cqRefresh(action, payload, k, view){
+  if (CQ.f[k]) return;
+  CQ.f[k]=callNet(action, payload).then(function(d){ delete CQ.f[k]; var old=CQ.m[k]; CQ.m[k]={t:Date.now(),d:d};
+    if (old && JSON.stringify(old.d)!==JSON.stringify(d) && S.view===view && VIEWS[view] && !document.querySelector('.ov') && !(document.activeElement && $('view').contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) {
+      var y=window.scrollY, pr; CQ.noRef=1; try { pr=VIEWS[view].fn($('view')); } finally { CQ.noRef=0; } Promise.resolve(pr).then(function(){ window.scrollTo(0,y); }).catch(function(){}); }
+    return d; }, function(e){ delete CQ.f[k]; throw e; });
+}
+call=function(action, payload, _n){
+  if (_n) return callNet(action, payload, _n);
+  if (action==='config') { payload=payload||{}; if (payload.lh===undefined) payload.lh=lsGet('hrp_lh')||''; return callNet(action, payload).then(cfgLogo); }
+  if (!CQ_READ.test(action)) { cqClear(); return callNet(action, payload); }
+  var k=cqKey(action,payload), now=Date.now(), hit=CQ.m[k];
+  if (hit && hit.once) { delete CQ.m[k]; if (now-hit.t<20000) return Promise.resolve(hit.d); hit=null; }
+  if (hit && CQ_KEEP[action] && now-hit.t<CQ.ttl) return Promise.resolve(hit.d);
+  if (hit && CQ_SWR[action] && now-hit.t<600000) { if (!CQ.noRef) cqRefresh(action, payload, k, S.view); return Promise.resolve(hit.d); }
+  if (CQ.f[k]) return CQ.f[k];
+  var pr=callNet(action, payload).then(function(d){ delete CQ.f[k]; if (CQ_KEEP[action] || CQ_SWR[action]) CQ.m[k]={t:Date.now(),d:d}; return d; }, function(e){ delete CQ.f[k]; throw e; });
+  CQ.f[k]=pr; return pr;
+};
+/* تجميع بيانات البداية في طلب واحد؛ كل صفحة بتطلب بياناتها عادي وبتلاقيها جاهزة */
+function prefetch(list){
+  var calls=list.filter(function(a){ var k=cqKey(a,{}); return !CQ.f[k] && !(CQ.m[k] && Date.now()-CQ.m[k].t<CQ.ttl); }).map(function(a){ return {a:a,p:{}}; });
+  if (calls.length<2) return;
+  var pb=callNet('batch',{calls:calls});
+  calls.forEach(function(c,i){ var k=cqKey(c.a,{});
+    CQ.f[k]=pb.then(function(r){ var x=r&&r[i]; delete CQ.f[k]; if (x && x.ok) { CQ.m[k]={t:Date.now(),d:x.data,once:!(CQ_KEEP[c.a]||CQ_SWR[c.a])}; return x.data; } if (x && x.error) throw new Error(x.error); return call(c.a); },
+      function(){ delete CQ.f[k]; return call(c.a); }); });
+}
+function cfgLogo(c){
+  if (!c) return c;
+  if (c.logo==='=') { c.logo=lsGet('hrp_logo')||''; if (!c.logo) { lsSet('hrp_lh',null); } }
+  else { lsSet('hrp_logo', c.logo||null); lsSet('hrp_lh', c.logo ? (c.lh||'') : null); }
+  return c;
+}
+
 /* ============ أدوات ============ */
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -638,6 +689,8 @@ function digits(s){ return String(s==null?'':s).replace(/[٠-٩]/g,function(d){r
 function num(n,d){ if (n===''||n===null||n===undefined||isNaN(Number(n))) return esc(n); if (Number.isInteger(Number(n)) && Math.abs(Number(n))>=100000) return esc(String(n)); return Number(n).toLocaleString('en-US',{maximumFractionDigits:d===undefined?2:d}); }
 function pct(x){ return (x*100).toFixed(2)+'%'; }
 function spin(){ return '<div class="spin"><i></i></div>'; }
+/* هيكل الصفحة أثناء التحميل (بدل الدائرة): الصفحة بتبان فوراً والبيانات بتتملى */
+function skel(){ return '<div class="sk-wrap" aria-busy="true"><div class="sk sk-h"></div><div class="sk sk-s"></div><div class="sk-row"><div class="sk sk-c"></div><div class="sk sk-c"></div><div class="sk sk-c"></div></div><div class="sk sk-b"></div><div class="sk sk-l"></div><div class="sk sk-l"></div><div class="sk sk-l" style="width:70%"></div></div>'; }
 function isHR(){ return S.user && S.user.role==='HR'; }
 function isStaff(){ return S.user && (S.user.role==='HR' || S.user.role==='مطلع'); }
 function toast(msg, bad){
@@ -715,6 +768,7 @@ function verify(){
   }).catch(function(e){ busy(b,false); lgErr(e.message); });
 }
 function logout(silent){
+  cqClear(); NT.srv=0;
   if (S.token && !silent) call('logout').catch(function(){});
   try { sessionStorage.removeItem('hrp_nm'); } catch(e){} if (typeof setNames==='function') { I18N_NAMES={}; I18N_NRE=null; I18N_CACHE={}; }
   ['help-fab','help-p','priv-gate'].forEach(function(id){ var x=$(id); if (x) x.parentNode.removeChild(x); });
@@ -811,6 +865,9 @@ var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','org','jt','docs','ass
 var NAV_SHORT={dash:'الرئيسية',emps:'الموظفين',reqs:'الطلبات',att:'الحضور',me:'ملفي',myatt:'حضوري',leave:'إجازة',myreq:'طلباتي',team:'فريقي',pay:'الرواتب'};
 function toggleSide(open){ $('side').classList.toggle('open',open); $('scrim').classList.toggle('open',open); }
 function startApp(){
+  if (startApp.pre) startApp.pre=0; else cqClear();
+  if (isStaff()) prefetch(['dashboard','notifs','evalMine','licInfo']);
+  else if (S.user && S.user.empId) prefetch(['me','privacy','notifs','myFinance','payslips','myPens','leaveMeta','myLeave']);
   if (!$('help-fab') && v22()) { var hf=document.createElement('button'); hf.id='help-fab'; hf.className='help-fab'; hf.title='المساعد'; hf.setAttribute('aria-label','المساعد'); hf.textContent='💬'; hf.onclick=helpOpen; document.body.appendChild(hf); }
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   var nm=S.user.name||S.user.uid, rl=S.user.role==='مطلع'?'مطلع (عرض فقط)':S.user.role;
@@ -877,7 +934,7 @@ function go(v){
   $('tabs').querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===v); });
   $('bnav').querySelectorAll('button[data-v]').forEach(function(b){ b.classList.toggle('on', b.dataset.v===v); });
   try { history.replaceState(null,'','#'+v); } catch(e){}
-  $('view').innerHTML=spin();
+  $('view').innerHTML=skel();
   window.scrollTo(0,0);
   ntPoll();
   Promise.resolve(VIEWS[v].fn($('view'))).catch(function(e){ $('view').innerHTML='<div class="err">'+esc(e.message)+'</div>'; });
@@ -1548,7 +1605,9 @@ function ntBadge(){ var b=$('bell-n'); if (!b) return; var n=Math.max(0,NT.unrea
 function ntPoll(force){
   if (!v22() || !S.user || !$('tp-bell')) return;
   var t=Date.now(); if (!force && t-NT.last<30000) return; NT.last=t;
-  call('notifs').then(function(r){
+  call('notifs', force && NT.srv ? {since:NT.srv} : {}).then(function(r){
+    if (r && r.srv) NT.srv=r.srv;
+    if (!r || r.same) return;
     var prev=NT.unread; NT.list=r.list||[]; NT.unread=r.unread||0; ntBadge();
     if (prev>=0 && NT.unread>prev && NT.list[0] && NT.list[0].n) toast('🔔 '+NT.list[0].title);
   }).catch(function(){});
