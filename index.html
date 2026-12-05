@@ -102,6 +102,8 @@ main{max-width:1240px;width:100%;margin:0 auto;padding:22px 24px 80px}
 .scrim{display:none}
 .bnav{display:none}
 .testbar{background:var(--amber-bg);color:var(--amber);text-align:center;font-size:12.5px;padding:5px 12px}
+.hr-testbar{background:#fef08a;color:#713f12;border-bottom:2px solid #eab308;padding:9px 14px;font-size:13.5px;line-height:1.6;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;text-align:center}
+.hr-testbar.hidden{display:none}.hr-testbar .btn{background:#713f12;color:#fef08a;border-color:#713f12}
 
 h2.pg{font-size:20px;margin:0 0 4px}
 .pg-sub{color:var(--muted);margin:0 0 16px;font-size:14px}
@@ -393,6 +395,18 @@ tfoot td{font-weight:700;background:var(--hover);border-top:2px solid var(--line
   </div>
 </div>
 
+<div id="switch" class="login hidden">
+  <div class="box">
+    <div class="logo">🔗</div>
+    <h1 id="sw-t">تأكيد الشركة</h1>
+    <div class="sub" id="sw-sub"></div>
+    <div id="sw-body"></div>
+    <div class="banner mt-s" id="sw-warn"></div>
+    <button class="btn primary block" id="sw-ok" disabled>متابعة</button>
+    <button class="btn block mt-s" id="sw-no">إلغاء</button>
+  </div>
+</div>
+
 <div id="login" class="login hidden">
  <div class="login-wrap">
   <div class="brand-panel">
@@ -453,6 +467,7 @@ tfoot td{font-weight:700;background:var(--hover);border-top:2px solid var(--line
   <div class="scrim" id="scrim"></div>
   <div class="main-col">
     <div id="testbar" class="testbar hidden">وضع التجربة — تُرسل الرسائل إلى مدير النظام فقط، ولا تصل إلى الموظفين</div>
+    <div id="hr-testbar" class="hr-testbar hidden" role="alert" data-noi18n></div>
     <header class="top"><div class="top-in">
       <button class="icon-btn" id="menu-btn" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       <div class="pgt" id="pg-title"></div>
@@ -769,6 +784,7 @@ function verify(){
 }
 function logout(silent){
   cqClear(); NT.srv=0;
+  S.user=null; testBar();
   if (S.token && !silent) call('logout').catch(function(){});
   try { sessionStorage.removeItem('hrp_nm'); } catch(e){} if (typeof setNames==='function') { I18N_NAMES={}; I18N_NRE=null; I18N_CACHE={}; }
   ['help-fab','help-p','priv-gate'].forEach(function(id){ var x=$(id); if (x) x.parentNode.removeChild(x); });
@@ -865,6 +881,7 @@ var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','org','jt','docs','ass
 var NAV_SHORT={dash:'الرئيسية',emps:'الموظفين',reqs:'الطلبات',att:'الحضور',me:'ملفي',myatt:'حضوري',leave:'إجازة',myreq:'طلباتي',team:'فريقي',pay:'الرواتب'};
 function toggleSide(open){ $('side').classList.toggle('open',open); $('scrim').classList.toggle('open',open); }
 function startApp(){
+  testBar();
   if (startApp.pre) startApp.pre=0; else cqClear();
   if (isStaff()) prefetch(['dashboard','notifs','evalMine','licInfo']);
   else if (S.user && S.user.empId) prefetch(['me','privacy','notifs','myFinance','payslips','myPens','leaveMeta','myLeave']);
@@ -2078,6 +2095,7 @@ function siteForm(s, host){
 function loadXlsx(){
   if (window.XLSX) return Promise.resolve(window.XLSX);
   if (S._xl) return S._xl;
+  /* TODO أمان: ترقية لـ 0.20.3 من cdn.sheetjs.com الرسمي لما يبقى متاح (0.18.5 فيها ثغرات في قراءة ملفات Excel ملغّمة؛ الاستيراد لـ HR بس) */
   S._xl=new Promise(function(res,rej){ var sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload=function(){res(window.XLSX);}; sc.onerror=function(){S._xl=null; rej(new Error('تعذر تحميل مكتبة Excel'));}; document.head.appendChild(sc); });
   return S._xl;
 }
@@ -3399,6 +3417,17 @@ function helpReset(){
 }
 
 /* ============ البداية ============ */
+/* وضع التجربة: HR يشوف تنبيه أصفر واضح وزرار للإعدادات (لأن كل الرموز والإشعارات بتروح لمدير النظام)، والباقي يشوفوا الشريط الرفيع */
+function testBar(){
+  var on=!!(S.cfg && S.cfg.test), hr=on && isHR(), b=$('hr-testbar'), en=LANG==='en';
+  $('testbar').classList.toggle('hidden', !on || hr);
+  if (!b) return;
+  b.classList.toggle('hidden', !hr);
+  if (!hr) return;
+  b.innerHTML='<span>⚠️ <b>'+(en?'Test mode is on':'وضع التجربة مفعّل')+'</b> — '+(en?'all sign-in codes and notifications go to the system admin\'s email only and never reach employees. Turn it off in Settings when testing is done.':'تُرسل جميع رموز الدخول والإشعارات إلى بريد مدير النظام فقط ولا تصل إلى الموظفين. أوقفه من الإعدادات عند انتهاء التجربة.')+'</span>'+
+    (typeof VIEWS!=='undefined' && VIEWS.set ? '<button class="btn sm" id="hr-testbar-go">'+(en?'Open settings':'فتح الإعدادات')+'</button>' : '');
+  var g=$('hr-testbar-go'); if (g) g.onclick=function(){ go('set'); };
+}
 function applyCfg(c){
   S.cfg=c;
   var L=initials(c.company||c.app||'H');
@@ -3406,7 +3435,7 @@ function applyCfg(c){
   try { var fi=document.querySelector('link[rel="icon"]'); if (c.logo){ if (!fi){ fi=document.createElement('link'); fi.rel='icon'; document.head.appendChild(fi); } fi.href=c.logo; } } catch(e){}
   if ($('bp-app')) { $('bp-app').textContent=c.app; $('bp-co').textContent=c.company; }
   $('lg-app').textContent=c.app; var coN=(LANG==='en'&&c.companyEn)?c.companyEn:c.company; $('lg-co').textContent=coN; $('tp-app').textContent=c.app; $('tp-co').textContent=coN; if(coN!==c.company){ $('lg-co').setAttribute('data-noi18n',''); $('tp-co').setAttribute('data-noi18n',''); }
-  $('lg-test').classList.toggle('hidden',!c.test); $('testbar').classList.toggle('hidden',!c.test);
+  $('lg-test').classList.toggle('hidden',!c.test); testBar();
   if (c.color && /^#[0-9a-f]{3,8}$/i.test(c.color)) document.documentElement.style.setProperty('--brand', c.color);
   document.title=c.app;
 }
@@ -3436,10 +3465,44 @@ $('su-go').onclick=function(){
   lsSet(API_KEY,u); lsSet(LS_KEY,null); S.token=null; boot();
 };
 $('lg-reset').onclick=function(){ if (!confirm('سيُفصل التطبيق عن الشركة الحالية. هل أنت متأكد؟')) return; lsSet(API_KEY,null); lsSet(LS_KEY,null); S.token=null; showSetup(); };
+/* ربط البوابة بسيرفر شركة من رابط ?c=: ما بنبدّلش السيرفر ولا بنمسح الجلسة غير بعد ما المستخدم يشوف اسم الشركة ويوافق
+   (حماية من روابط تصيّد على دومين البوابة الرسمي بتوصّلها بسيرفر حد تاني). */
+function apiShort(u){ var m=String(u||'').match(/\/macros\/s\/([\w-]+)\//), id=m?m[1]:''; return id.length>16?id.slice(0,6)+'…'+id.slice(-6):id; }
+function probeCfg(url){
+  return fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:null,action:'config',payload:{lh:''}}),redirect:'follow'})
+    .then(function(r){ if (!r.ok) throw new Error('السيرفر رد بخطأ ('+r.status+')'); return r.text(); })
+    .then(function(t){ var res; try { res=JSON.parse(t); } catch(e){ throw new Error('هذا الرابط ليس رابط بوابة موارد بشرية.'); }
+      if (!res || !res.ok || !res.data) throw new Error((res && res.error) || 'هذا الرابط ليس رابط بوابة موارد بشرية.'); return res.data; });
+}
+function askSwitch(p){
+  var cur=apiUrl(), en=LANG==='en', T=function(a,b){ return en?b:a; };
+  ['login','app','setup'].forEach(function(i){ $(i).classList.add('hidden'); }); $('switch').classList.remove('hidden');
+  $('sw-t').textContent=cur?T('تأكيد تغيير الشركة','Confirm company change'):T('تأكيد ربط البوابة','Confirm company link');
+  $('sw-sub').textContent=T('فُتحت البوابة من رابط يربطها بالشركة التالية. تأكد من الاسم قبل المتابعة.','The portal was opened from a link that connects it to the company below. Check the name before you continue.');
+  $('sw-warn').textContent=T('⚠️ لا تتابع ولا تكتب رقمك السري إلا إذا كان هذا اسم شركتك ووصلك الرابط من الموارد البشرية.','⚠️ Only continue, and only type your password, if this is your company and the link came from your HR team.');
+  var ok=$('sw-ok'), no=$('sw-no'), b=$('sw-body');
+  ok.textContent=T('متابعة مع هذه الشركة','Continue with this company'); no.textContent=cur?T('إلغاء — البقاء على الشركة الحالية','Cancel — stay with the current company'):T('إلغاء','Cancel');
+  ok.disabled=true; b.innerHTML=spin();
+  no.onclick=function(){ $('switch').classList.add('hidden'); if (cur) boot(); else showSetup(); };
+  Promise.all([probeCfg(p), cur ? probeCfg(cur).catch(function(){ return null; }) : Promise.resolve(null)]).then(function(r){
+    var c=r[0], o=r[1], nm=function(x){ return (en&&x.companyEn)?x.companyEn:(x.company||x.app||'—'); };
+    b.innerHTML='<div class="sw-co" style="font-size:20px;font-weight:700;margin:4px 0 2px" data-noi18n>'+esc(nm(c))+'</div>'+
+      (!en&&c.companyEn&&c.companyEn!==c.company?'<div class="note" dir="ltr" data-noi18n>'+esc(c.companyEn)+'</div>':'')+
+      '<div class="note mt-s">'+T('رقم السيرفر','Server ID')+': <b dir="ltr" data-noi18n id="sw-id">'+esc(apiShort(p))+'</b></div>'+
+      (cur?'<div class="note mt-s">'+T('الشركة الحالية على هذا الجهاز','Current company on this device')+': <b data-noi18n>'+esc(o?nm(o):'—')+'</b> (<span dir="ltr" data-noi18n>'+esc(apiShort(cur))+'</span>)</div>':'');
+    ok.disabled=false;
+    ok.onclick=function(){
+      lsSet(API_KEY,p); lsSet(LS_KEY,null); lsSet('hrp_logo',null); lsSet('hrp_lh',null); S.token=null; S.user=null;
+      if (typeof cqClear==='function') cqClear();
+      $('switch').classList.add('hidden'); boot();
+    };
+  }).catch(function(e){ b.innerHTML='<div class="err">'+esc(T('تعذّر التحقق من الشركة في هذا الرابط: ','Could not verify the company in this link: ')+e.message)+'</div>'; });
+}
 (function init(){
   var q=new URLSearchParams(location.search), p=normApi(q.get('c')||q.get('api'));
-  if (p) { if (p!==lsGet(API_KEY)) { lsSet(API_KEY,p); lsSet(LS_KEY,null); } try { history.replaceState(null,'',location.pathname+location.hash); } catch(e){} }
-  if (!apiUrl()) { showSetup(); } else boot();
+  if (p) { try { history.replaceState(null,'',location.pathname+location.hash); } catch(e){} }
+  if (p && p!==apiUrl()) askSwitch(p);
+  else if (!apiUrl()) showSetup(); else boot();
   if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function(){}); }
 })();
 </script>

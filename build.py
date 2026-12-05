@@ -57,6 +57,18 @@ s = rep('<div id="login" class="login hidden">', '''<div id="setup" class="login
   </div>
 </div>
 
+<div id="switch" class="login hidden">
+  <div class="box">
+    <div class="logo">🔗</div>
+    <h1 id="sw-t">تأكيد الشركة</h1>
+    <div class="sub" id="sw-sub"></div>
+    <div id="sw-body"></div>
+    <div class="banner mt-s" id="sw-warn"></div>
+    <button class="btn primary block" id="sw-ok" disabled>متابعة</button>
+    <button class="btn block mt-s" id="sw-no">إلغاء</button>
+  </div>
+</div>
+
 <div id="login" class="login hidden">''', s)
 s = rep('<p class="note">ليس لديك رمز أو نسيته؟ <button class="link" id="lg-send">أرسل لي رمزاً على البريد</button></p>',
         '<p class="note">ليس لديك رمز أو نسيته؟ <button class="link" id="lg-send">أرسل لي رمزاً على البريد</button></p>\n      <p class="note" style="margin-top:18px"><button class="link" id="lg-reset" style="color:var(--muted)">تغيير الشركة / رابط الاتصال</button></p>', s)
@@ -85,13 +97,47 @@ $('su-go').onclick=function(){
   lsSet(API_KEY,u); lsSet(LS_KEY,null); S.token=null; boot();
 };
 $('lg-reset').onclick=function(){ if (!confirm('سيُفصل التطبيق عن الشركة الحالية. هل أنت متأكد؟')) return; lsSet(API_KEY,null); lsSet(LS_KEY,null); S.token=null; showSetup(); };
+/* ربط البوابة بسيرفر شركة من رابط ?c=: ما بنبدّلش السيرفر ولا بنمسح الجلسة غير بعد ما المستخدم يشوف اسم الشركة ويوافق
+   (حماية من روابط تصيّد على دومين البوابة الرسمي بتوصّلها بسيرفر حد تاني). */
+function apiShort(u){ var m=String(u||'').match(/\\/macros\\/s\\/([\\w-]+)\\//), id=m?m[1]:''; return id.length>16?id.slice(0,6)+'…'+id.slice(-6):id; }
+function probeCfg(url){
+  return fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:null,action:'config',payload:{lh:''}}),redirect:'follow'})
+    .then(function(r){ if (!r.ok) throw new Error('السيرفر رد بخطأ ('+r.status+')'); return r.text(); })
+    .then(function(t){ var res; try { res=JSON.parse(t); } catch(e){ throw new Error('هذا الرابط ليس رابط بوابة موارد بشرية.'); }
+      if (!res || !res.ok || !res.data) throw new Error((res && res.error) || 'هذا الرابط ليس رابط بوابة موارد بشرية.'); return res.data; });
+}
+function askSwitch(p){
+  var cur=apiUrl(), en=LANG==='en', T=function(a,b){ return en?b:a; };
+  ['login','app','setup'].forEach(function(i){ $(i).classList.add('hidden'); }); $('switch').classList.remove('hidden');
+  $('sw-t').textContent=cur?T('تأكيد تغيير الشركة','Confirm company change'):T('تأكيد ربط البوابة','Confirm company link');
+  $('sw-sub').textContent=T('فُتحت البوابة من رابط يربطها بالشركة التالية. تأكد من الاسم قبل المتابعة.','The portal was opened from a link that connects it to the company below. Check the name before you continue.');
+  $('sw-warn').textContent=T('⚠️ لا تتابع ولا تكتب رقمك السري إلا إذا كان هذا اسم شركتك ووصلك الرابط من الموارد البشرية.','⚠️ Only continue, and only type your password, if this is your company and the link came from your HR team.');
+  var ok=$('sw-ok'), no=$('sw-no'), b=$('sw-body');
+  ok.textContent=T('متابعة مع هذه الشركة','Continue with this company'); no.textContent=cur?T('إلغاء — البقاء على الشركة الحالية','Cancel — stay with the current company'):T('إلغاء','Cancel');
+  ok.disabled=true; b.innerHTML=spin();
+  no.onclick=function(){ $('switch').classList.add('hidden'); if (cur) boot(); else showSetup(); };
+  Promise.all([probeCfg(p), cur ? probeCfg(cur).catch(function(){ return null; }) : Promise.resolve(null)]).then(function(r){
+    var c=r[0], o=r[1], nm=function(x){ return (en&&x.companyEn)?x.companyEn:(x.company||x.app||'—'); };
+    b.innerHTML='<div class="sw-co" style="font-size:20px;font-weight:700;margin:4px 0 2px" data-noi18n>'+esc(nm(c))+'</div>'+
+      (!en&&c.companyEn&&c.companyEn!==c.company?'<div class="note" dir="ltr" data-noi18n>'+esc(c.companyEn)+'</div>':'')+
+      '<div class="note mt-s">'+T('رقم السيرفر','Server ID')+': <b dir="ltr" data-noi18n id="sw-id">'+esc(apiShort(p))+'</b></div>'+
+      (cur?'<div class="note mt-s">'+T('الشركة الحالية على هذا الجهاز','Current company on this device')+': <b data-noi18n>'+esc(o?nm(o):'—')+'</b> (<span dir="ltr" data-noi18n>'+esc(apiShort(cur))+'</span>)</div>':'');
+    ok.disabled=false;
+    ok.onclick=function(){
+      lsSet(API_KEY,p); lsSet(LS_KEY,null); lsSet('hrp_logo',null); lsSet('hrp_lh',null); S.token=null; S.user=null;
+      if (typeof cqClear==='function') cqClear();
+      $('switch').classList.add('hidden'); boot();
+    };
+  }).catch(function(e){ b.innerHTML='<div class="err">'+esc(T('تعذّر التحقق من الشركة في هذا الرابط: ','Could not verify the company in this link: ')+e.message)+'</div>'; });
+}
 (function init(){
   var q=new URLSearchParams(location.search), p=normApi(q.get('c')||q.get('api'));
-  if (p) { if (p!==lsGet(API_KEY)) { lsSet(API_KEY,p); lsSet(LS_KEY,null); } try { history.replaceState(null,'',location.pathname+location.hash); } catch(e){} }
-  if (!apiUrl()) { showSetup(); } else boot();
+  if (p) { try { history.replaceState(null,'',location.pathname+location.hash); } catch(e){} }
+  if (p && p!==apiUrl()) askSwitch(p);
+  else if (!apiUrl()) showSetup(); else boot();
   if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function(){}); }
 })();''', s, count=1, flags=re.S)
-assert 'function boot()' in s
+assert 'function boot()' in s and 'askSwitch(p)' in s and 'id="switch"' in s
 # history.replaceState في go() بيمسح الـ query — تمام. كمان شيل أي "<?"
 assert '<?' not in s
 open('index.html','w',encoding='utf8').write(s)
