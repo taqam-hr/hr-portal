@@ -11,7 +11,7 @@
 
 ## الاختبارات
 - `node --test tests/*.test.mjs` (بتستخدم Playwright المتثبّت، وسيرفرات Apps Script وهمية — مفيش اتصال حقيقي).
-- `CHECK_CDN=1 node --test tests/*.test.mjs` بيتأكد إن بصمات SRI مطابقة لملفات cdnjs (محتاج إنترنت).
+- مكتبات الـ CDN (Leaflet وxlsx) من jsDelivr ببصمات SRI محسوبة من حزم npm. للتحقق: `npm pack leaflet@1.9.4 xlsx@0.18.5` وفك الحزم في فولدر، وبعدين `NPM_PKG_DIR=<الفولدر> node --test tests/*.test.mjs`، أو `CHECK_CDN=1` للتحقق من الـ CDN نفسه (محتاج إنترنت).
 
 ## البناء
 - `index.html` بيتولد من `Index.html` بتاع Apps Script عن طريق `build.py`. شاشة الإعداد وشاشة تأكيد الشركة (`?c=`) ودالة `call` موجودين في `build.py` نفسه — أي تعديل فيهم يتعمل في الاتنين

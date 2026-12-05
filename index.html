@@ -1890,8 +1890,8 @@ function loadLeaflet(){
   if (window.L) return Promise.resolve(window.L);
   if (S._lf) return S._lf;
   S._lf=new Promise(function(res,rej){
-    var l=document.createElement('link'); l.rel='stylesheet'; l.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(l);
-    var sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+    var l=document.createElement('link'); l.rel='stylesheet'; l.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; l.integrity='sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H'; l.crossOrigin='anonymous'; document.head.appendChild(l);
+    var sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'; sc.integrity='sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH'; sc.crossOrigin='anonymous';
     sc.onload=function(){ res(window.L); }; sc.onerror=function(){ S._lf=null; rej(new Error('تعذر تحميل الخريطة')); };
     document.head.appendChild(sc);
   });
@@ -2095,8 +2095,9 @@ function siteForm(s, host){
 function loadXlsx(){
   if (window.XLSX) return Promise.resolve(window.XLSX);
   if (S._xl) return S._xl;
-  /* TODO أمان: ترقية لـ 0.20.3 من cdn.sheetjs.com الرسمي لما يبقى متاح (0.18.5 فيها ثغرات في قراءة ملفات Excel ملغّمة؛ الاستيراد لـ HR بس) */
-  S._xl=new Promise(function(res,rej){ var sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload=function(){res(window.XLSX);}; sc.onerror=function(){S._xl=null; rej(new Error('تعذر تحميل مكتبة Excel'));}; document.head.appendChild(sc); });
+  /* بصمات SRI محسوبة من حزم npm الرسمية (مطابقة لـ dist.integrity) — jsDelivr بيعرض نفس الملفات بالظبط.
+     TODO أمان: ترقية لـ 0.20.3 من cdn.sheetjs.com الرسمي لما يبقى متاح (0.18.5 فيها ثغرات في قراءة ملفات Excel ملغّمة؛ الاستيراد لـ HR بس) */
+  S._xl=new Promise(function(res,rej){ var sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; sc.integrity='sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw'; sc.crossOrigin='anonymous'; sc.onload=function(){res(window.XLSX);}; sc.onerror=function(){S._xl=null; rej(new Error('تعذر تحميل مكتبة Excel'));}; document.head.appendChild(sc); });
   return S._xl;
 }
 function dlXlsx(name, aoa, sheet, textCols){
