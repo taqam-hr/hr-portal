@@ -780,6 +780,7 @@ function verify(){
   lgErr(''); var b=$('lg-go'); busy(b,true);
   call('loginVerify',{uid:uid,code:code}).then(function(r){
     busy(b,false); S.token=r.token; S.user=r.user; lsSet(LS_KEY, JSON.stringify(r)); startApp();
+    if (r.user && r.user.otp && r.user.empId) setTimeout(function(){ toast(LANG==='en'?'Forgot your password? You can set a new one from My profile → Password within 30 minutes.':'نسيت كلمة المرور؟ يمكنك إنشاء كلمة جديدة من «ملفي ← كلمة المرور» خلال 30 دقيقة.'); },1500);
   }).catch(function(e){ busy(b,false); lgErr(e.message); });
 }
 function logout(silent){
@@ -880,7 +881,27 @@ function ico(k){ return '<svg viewBox="0 0 24 24">'+(ICONS[k]||'')+'</svg>'; }
 var NAV_GROUPS=[['',['dash']],['الموظفين',['emps','org','jt','docs','assets']],['العمليات اليومية',['reqs','tr','sr','att','shifts','lt','pens']],['المالية',['pay','loans','costs','eos']],['الإدارة',['nq','act','set','priv']],['الأداء',['evals']],['حسابي',['me','myatt','team','leave','mytr','mysr','myreq','org','priv']]];
 var NAV_SHORT={dash:'الرئيسية',emps:'الموظفين',reqs:'الطلبات',att:'الحضور',me:'ملفي',myatt:'حضوري',leave:'إجازة',myreq:'طلباتي',team:'فريقي',pay:'الرواتب'};
 function toggleSide(open){ $('side').classList.toggle('open',open); $('scrim').classList.toggle('open',open); }
+/* أول دخول برمز من الموارد البشرية: لازم الموظف يعمل كلمة مرور خاصة بيه قبل أي حاجة (السيرفر نفسه بيرفض أي عملية تانية) */
+function pwGate(){
+  var en=LANG==='en', T=function(a,b){ return en?b:a; };
+  var m=modal(T('أنشئ كلمة مرور خاصة بك','Create your own password'),
+    '<p class="note">'+T('دخلت بالرمز الذي وصلك من الموارد البشرية. للحماية، أنشئ كلمة مرور جديدة لا يعرفها غيرك، وسيتوقف الرمز القديم.','You signed in with the code from HR. For your security, create a new password that only you know. The old code will stop working.')+'</p>'+
+    '<div class="field"><label>'+T('كلمة المرور الجديدة (6 حروف أو أرقام على الأقل)','New password (at least 6 characters)')+'</label><input class="inp" type="password" id="pg-n" dir="ltr" autocomplete="new-password"></div>'+
+    '<div class="field"><label>'+T('أعد كتابتها','Repeat it')+'</label><input class="inp" type="password" id="pg-n2" dir="ltr" autocomplete="new-password"></div><div class="err hidden" id="pg-e"></div>',
+    '<button class="btn" id="pg-out">'+T('خروج','Sign out')+'</button><button class="btn primary" id="pg-ok">'+T('حفظ والمتابعة','Save and continue')+'</button>');
+  var x=m.el.querySelector('.md-x'); if (x) x.remove();
+  var e=m.q('#pg-e'), err=function(t){ e.textContent=t; e.classList.toggle('hidden',!t); };
+  m.q('#pg-out').onclick=function(){ m.close(); logout(); };
+  m.q('#pg-ok').onclick=function(){
+    var n=m.q('#pg-n').value; if (n.length<6) return err(T('6 حروف أو أرقام على الأقل','At least 6 characters')); if (n!==m.q('#pg-n2').value) return err(T('كلمتا المرور غير متطابقتين','The passwords do not match'));
+    var b=this; busy(b,true); err('');
+    call('setPw',{pin:n}).then(function(r){ m.close(); S.user=r.user; lsSet(LS_KEY, JSON.stringify({token:S.token,user:S.user})); toast(T('✅ حُفظت كلمة المرور','✅ Password saved')); startApp(); })
+      .catch(function(x){ busy(b,false); err(x.message); });
+  };
+  setTimeout(function(){ try { m.q('#pg-n').focus(); } catch(x){} },50);
+}
 function startApp(){
+  if (S.user && S.user.mustPw) { $('login').classList.add('hidden'); pwGate(); return; }
   testBar();
   if (startApp.pre) startApp.pre=0; else cqClear();
   if (isStaff()) prefetch(['dashboard','notifs','evalMine','licInfo']);
@@ -995,6 +1016,7 @@ function bindPin(el){
   if (ch) ch.onclick=function(){
     var m=modal('كلمة المرور','<div class="field"><label>كلمة المرور الحالية (أو الرمز المرسل إليك)</label><input class="inp" type="password" id="cp-o" dir="ltr" autocomplete="current-password"></div><div class="field"><label>كلمة المرور الجديدة (6 حروف أو أرقام على الأقل)</label><input class="inp" type="password" id="cp-n" dir="ltr" autocomplete="new-password"></div><div class="field"><label>تأكيد كلمة المرور الجديدة</label><input class="inp" type="password" id="cp-n2" dir="ltr" autocomplete="new-password"></div><p class="note">ستدخل بعد ذلك برقم إقامتك وكلمة المرور هذه. لن يتمكن أحد من الاطلاع عليها، بما في ذلك الموارد البشرية.</p>','<button class="btn primary" id="cp-ok">حفظ</button><button class="btn" id="cp-c">إلغاء</button>','sm');
     m.q('#cp-c').onclick=m.close;
+    if (S.user && S.user.otp && Date.now()-S.user.otp<30*60*1000) { var of=m.q('#cp-o'); if (of && of.closest('.field')) of.closest('.field').style.display='none'; }
     m.q('#cp-ok').onclick=function(){ var n=m.q('#cp-n').value; if (n!==m.q('#cp-n2').value) return toast('كلمتا المرور غير متطابقتين',true); if (n.length<6) return toast('6 حروف أو أرقام على الأقل',true); var b=this; busy(b,true);
       call('changePin',{old:m.q('#cp-o').value,pin:n}).then(function(){ m.close(); toast('✅ حُفظت كلمة المرور'); go(S.view); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
   };
