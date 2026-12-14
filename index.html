@@ -740,11 +740,12 @@ function modal(title, body, foot, size){
   ov.innerHTML='<div class="md '+(size||'')+'" role="dialog" aria-modal="true"><div class="md-h"><h3>'+esc(title)+'</h3><button class="md-x" aria-label="إغلاق">×</button></div><div class="md-b">'+body+'</div>'+(foot?'<div class="md-f">'+foot+'</div>':'')+'</div>';
   root.appendChild(ov);
   function close(){ ov.remove(); document.removeEventListener('keydown',onKey); }
-  function onKey(e){ if (e.key==='Escape') close(); }
+  var api={ el: ov, close: close, q: function(s){ return ov.querySelector(s); }, lock: false };
+  function onKey(e){ if (e.key==='Escape' && !api.lock) close(); }
   ov.querySelector('.md-x').onclick=close;
-  ov.addEventListener('mousedown',function(e){ if (e.target===ov) close(); });
+  ov.addEventListener('mousedown',function(e){ if (e.target===ov && !api.lock) close(); });
   document.addEventListener('keydown',onKey);
-  return { el: ov, close: close, q: function(s){ return ov.querySelector(s); } };
+  return api;
 }
 function busy(btn, on){ if (!btn) return; btn.disabled=on; if (on){ btn.dataset.t=btn.textContent; btn.textContent='جارٍ...'; } else if (btn.dataset.t) btn.textContent=btn.dataset.t; }
 
@@ -889,7 +890,7 @@ function pwGate(){
     '<div class="field"><label>'+T('كلمة المرور الجديدة (6 حروف أو أرقام على الأقل)','New password (at least 6 characters)')+'</label><input class="inp" type="password" id="pg-n" dir="ltr" autocomplete="new-password"></div>'+
     '<div class="field"><label>'+T('أعد كتابتها','Repeat it')+'</label><input class="inp" type="password" id="pg-n2" dir="ltr" autocomplete="new-password"></div><div class="err hidden" id="pg-e"></div>',
     '<button class="btn" id="pg-out">'+T('خروج','Sign out')+'</button><button class="btn primary" id="pg-ok">'+T('حفظ والمتابعة','Save and continue')+'</button>');
-  var x=m.el.querySelector('.md-x'); if (x) x.remove();
+  m.lock=true; var x=m.el.querySelector('.md-x'); if (x) x.remove();
   var e=m.q('#pg-e'), err=function(t){ e.textContent=t; e.classList.toggle('hidden',!t); };
   m.q('#pg-out').onclick=function(){ m.close(); logout(); };
   m.q('#pg-ok').onclick=function(){
@@ -2199,10 +2200,11 @@ function payRunView(el, month){
       call('payrollSave',{month:d.month, rows:inRows()})
         .then(function(r){ busy(b,false); toast('✅ حُفظ في ورقة «'+r.sheet+'» و«'+r.bankSheet+'» — الصافي '+money(r.net)); el.innerHTML=spin(); payRunView(el,d.month); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
     $('pr-bank').onclick=function(){
+      if (!LK) return toast(LANG==='en'?'Approve and lock the payroll first, then download the bank file.':'اعتمد المسير وأقفل الشهر أولاً، ثم نزّل ملف البنك.',true);
       var aoa=[['Employee Id/Iqama','Employee Account No/IBAN','Employee Name','Bank Code','Basic Salary','Housing Allowance','Other Allowance','Deduction','Total Amount']], skipped=0;
       d.rows.forEach(function(r){ calcPay(r,d.cfg); if (!(r.net>0)) return; if (!r.iban||r.ibanOk===false){ skipped++; return; }
-        var f=Math.min(30,Math.max(0,+r.days||0))/30, basic=Math.round(r.basic*f), housing=Math.round(r.housing*f), net=Math.round(r.net), ded=Math.round(r.ded);
-        aoa.push([r.id, r.iban, r.en||r.name, r.bank, basic, housing, net+ded-basic-housing, ded, net]); });
+        var R2=function(x){ return Math.round((+x||0)*100)/100; }, f=Math.min(30,Math.max(0,+r.days||0))/30, basic=R2(r.basic*f), housing=R2(r.housing*f), net=R2(r.net), ded=R2(r.ded);
+        aoa.push([r.id, r.iban, r.en||r.name, r.bank, basic, housing, R2(net+ded-basic-housing), ded, net]); });
       if (aoa.length<2) return toast('لا يوجد موظفون لديهم آيبان وصافي أكبر من صفر',true);
       dlXlsx('ملف البنك '+d.month+'.xlsx', aoa, 'Sheet1', [0,1]).then(function(){ if (skipped) toast('⚠️ استُبعد '+skipped+' موظف بدون آيبان صحيح',true); });
     };
@@ -3260,10 +3262,11 @@ function impNorm(h){ return norm(String(h||'').replace(/\*/g,'').replace(/\s—\
 function impParse(file, sc){
   var F=impFields(sc);
   return loadXlsx().then(function(X){ return new Promise(function(res,rej){
+    if (file && file.size>5*1024*1024) return rej(new Error('حجم الملف كبير جداً (الحد الأقصى 5 ميجابايت).'));
     var rd=new FileReader(); rd.onerror=function(){ rej(new Error('تعذّر قراءة الملف.')); };
     rd.onload=function(){
       try {
-        var wb=X.read(new Uint8Array(rd.result),{type:'array',cellDates:true});
+        var wb=X.read(new Uint8Array(rd.result),{type:'array',cellDates:true,sheetRows:3000});
         var name=wb.SheetNames.indexOf('الموظفين')>=0?'الموظفين':wb.SheetNames[0];
         var aoa=X.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:''});
         var hr=-1; for (var i=0;i<Math.min(aoa.length,10);i++){ var nn=aoa[i].map(impNorm); if (nn.some(function(x){ return /الاسم/.test(x); }) && nn.some(function(x){ return /الهوي|الاقام/.test(x); })) { hr=i; break; } }
