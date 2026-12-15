@@ -3477,6 +3477,7 @@ function normApi(v){
 function showSetup(msg){
   ['login','app'].forEach(function(i){ $(i).classList.add('hidden'); }); $('setup').classList.remove('hidden');
   var e=$('su-err'); if (msg){ e.textContent=msg; e.classList.remove('hidden'); } else e.classList.add('hidden');
+  var rt=$('su-retry'); if (rt) rt.classList.add('hidden');
 }
 function boot(){
   call('config').then(function(c){
@@ -3484,7 +3485,15 @@ function boot(){
     var saved=lsGet(LS_KEY);
     if (saved) { try { var r=JSON.parse(saved); S.token=r.token; S.user=r.user; startApp(); return; } catch(e){} }
     showLogin();
-  }).catch(function(e){ showSetup(e.message); });
+  }).catch(function(e){
+    showSetup(e.message);
+    // الشركة متربطة قبل كده والاتصال فشل: زرار «إعادة المحاولة» بدل ما المستخدم يلصق الرابط تاني ويتعمله خروج (FE-012)
+    if (!apiUrl()) return;
+    var rt=$('su-retry');
+    if (!rt) { rt=document.createElement('button'); rt.id='su-retry'; rt.className='btn primary block'; rt.style.marginBottom='10px'; rt.textContent='🔄 إعادة المحاولة'; $('su-err').parentNode.insertBefore(rt,$('su-err').nextSibling);
+      rt.onclick=function(){ rt.disabled=true; $('su-err').classList.add('hidden'); boot(); }; }
+    rt.disabled=false; rt.classList.remove('hidden');
+  });
 }
 $('su-go').onclick=function(){
   var u=normApi($('su-url').value); if (!u) { showSetup('الرابط غير صحيح. يجب أن يكون رابط تطبيق ويب من script.google.com وينتهي بـ ‎/exec'); return; }
