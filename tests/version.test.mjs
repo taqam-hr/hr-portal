@@ -1,15 +1,15 @@
-// version.json = 2.3.6 (المكتبة 2.3.6)، والكاش اتزوّد
+// version.json = 2.3.7 (المكتبة 2.3.7)، والكاش اتزوّد
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ROOT } from './helpers.mjs';
 
-test('version.json على 2.3.6 وفيه ملاحظات', () => {
+test('version.json على 2.3.7 وفيه ملاحظات', () => {
   const v = JSON.parse(fs.readFileSync(ROOT + '/version.json', 'utf8'));
-  assert.equal(v.ver, '2.3.6');
+  assert.equal(v.ver, '2.3.7');
   assert.ok(v.notes && v.notes.length > 10);
 });
-test('رقم الكاش في sw.js اتزوّد عن hrp-v33', () => {
+test('رقم الكاش في sw.js اتزوّد عن hrp-v34', () => {
   const n = Number(fs.readFileSync(ROOT + '/sw.js', 'utf8').match(/const CACHE = 'hrp-v(\d+)'/)[1]);
-  assert.ok(n >= 34, 'hrp-v' + n);
+  assert.ok(n >= 35, 'hrp-v' + n);
 });
