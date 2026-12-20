@@ -9,7 +9,7 @@ test('version.json على 2.3.7 وفيه ملاحظات', () => {
   assert.equal(v.ver, '2.3.7');
   assert.ok(v.notes && v.notes.length > 10);
 });
-test('رقم الكاش في sw.js اتزوّد عن hrp-v34', () => {
+test('رقم الكاش في sw.js اتزوّد عن hrp-v35', () => {
   const n = Number(fs.readFileSync(ROOT + '/sw.js', 'utf8').match(/const CACHE = 'hrp-v(\d+)'/)[1]);
-  assert.ok(n >= 35, 'hrp-v' + n);
+  assert.ok(n >= 36, 'hrp-v' + n);
 });
